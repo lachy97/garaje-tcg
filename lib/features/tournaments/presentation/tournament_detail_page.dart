@@ -82,10 +82,14 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
         final control = ref.watch(tournamentControlProvider(t.id));
         final locked = mayManage && !finished && control != null && control.locked;
         final canManage = mayManage && !locked;
+        // Lo lleva otro teléfono y esta cuenta puede tomarlo (el administrador
+        // o su organizador desde otro teléfono): ve las mismas pantallas que
+        // quien lo lleva, solo para consultar, hasta que tome el control.
+        final watching = locked && control.canTake;
 
         // En juego y sin permiso para llevarlo (jugadores): cruces y
         // clasificación en vivo, solo para consultar (llegan del servidor).
-        if (!finished && !canManage) {
+        if (!finished && !canManage && !watching) {
           return DefaultTabController(
             length: 2,
             child: Scaffold(
@@ -183,15 +187,16 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
               title: title,
               actions: [
                 // Listas del Top Cut mientras se juega.
-                if (canManage && t.status == TournamentStatus.topCut)
+                if (canManage && !watching && t.status == TournamentStatus.topCut)
                   IconButton(
                     tooltip: 'Listas del Top Cut',
                     icon: const Icon(Icons.style_outlined),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => TopCutListsPage(tournament: t))),
                   ),
-                // Pantalla para proyectar (TV o portátil) mientras se juega.
-                if (canManage && !finished && t.status != TournamentStatus.draft)
+                // Pantalla para proyectar (TV o portátil) mientras se juega
+                // (también al consultarlo: solo muestra).
+                if ((canManage || watching) && !finished && t.status != TournamentStatus.draft)
                   IconButton(
                     tooltip: 'Pantalla para proyectar',
                     icon: const Icon(Icons.connected_tv),
@@ -225,11 +230,21 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
                 ),
               ),
             ),
-            body: TabBarView(
+            body: Column(
               children: [
-                RegistrationTab(tournament: t),
-                RoundsTab(tournament: t),
-                StandingsTab(tournament: t),
+                if (watching) ControlBanner(control: control),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      RegistrationTab(tournament: t, readOnly: watching),
+                      // Al consultarlo: los reportes de los jugadores se ven y
+                      // se pueden confirmar (van al servidor como resultado de
+                      // juez y los aplica el teléfono que lo lleva).
+                      RoundsTab(tournament: t, readOnly: watching, staff: watching),
+                      StandingsTab(tournament: t),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),

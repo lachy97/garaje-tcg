@@ -185,6 +185,8 @@ export class SyncService {
     }
 
     const stmts = [];
+    /** Cuentas vinculadas a fichas que cambian (van en el mismo lote). */
+    const linked = [];
     let stale = 0;
     const seen = new Set();
     for (const r of valid) {
@@ -222,8 +224,22 @@ export class SyncService {
                 r.playerId != null ? String(r.playerId) : null,
                 (r.tournamentId != null && tOwner.get(String(r.tournamentId))) || me.id),
       );
+      // Ficha editada en el teléfono del organizador: la cuenta vinculada
+      // toma su apodo y su teléfono (cuenta y ficha comparten esos datos).
+      if (r.t === 'players' && !r.deleted) {
+        const d = JSON.parse(r.data);
+        const nick = typeof d.nickname === 'string' ? d.nickname.trim().slice(0, 40) : '';
+        if (nick) {
+          const phone = typeof d.phone === 'string' && d.phone.trim() ? d.phone.trim().slice(0, 30) : null;
+          linked.push(
+            this.db
+              .prepare('UPDATE accounts SET nickname = ?, phone = COALESCE(?, phone), updated_at = ? WHERE community_id = ? AND player_id = ? AND (nickname <> ? OR (? IS NOT NULL AND COALESCE(phone, \'\') <> ?))')
+              .bind(nick, phone, new Date(now).toISOString(), community, r.id, nick, phone, phone ?? ''),
+          );
+        }
+      }
     }
-    if (stmts.length) await this.db.batch(stmts);
+    if (stmts.length) await this.db.batch([...stmts, ...linked]);
     // Torneos sin teléfono a cargo: los reclama este (el primero que sube).
     if (device) {
       for (const tid of tids) {

@@ -587,3 +587,19 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Opciones reducidas a Reiniciar, Registro y Salir (más el tema).
   - Barra de vida verde→rojo intenso al bajar y azul intenso por encima de 8000.
   - 5 temas (Neón, Hielo, Faraón, Abismo, Papel).
+
+## Torneos ajenos, cuentas para organizadores y ficha = cuenta (21/11) — servidor 1.19.0, app 0.3.1 (3)
+- **Torneo que lleva otro teléfono**: el administrador (y el organizador del torneo desde otro teléfono) ve las mismas pantallas que quien lo lleva: Jugadores, Rondas y Clasificación, con la pantalla para proyectar. Antes veía la vista de jugador (solo Rondas y Clasificación).
+  - Todo en solo lectura: sin inscribir, sin opciones del torneo, sin cambiar mazos, cover, check-in, drops ni penalizaciones. Las solicitudes pendientes se cuentan, pero las atiende quien lo lleva.
+  - Arriba sale el aviso "Este torneo lo lleva…" con **Tomar el control**. Al tomarlo, se puede cambiar todo.
+  - Como antes, los reportes de los jugadores se pueden confirmar desde ahí (van al servidor como resultado de juez y los aplica el teléfono que lo lleva).
+  - Si el torneo es de otro organizador y esta cuenta no puede tomarlo (p. ej. es juez), sigue la vista de consulta de siempre.
+- **Cuentas para organizadores** (Ajustes → Cuenta → **Cuentas de jugadores**):
+  - El organizador ve las cuentas de su comunidad. Solo cambia las de **rol jugador**: confirmar el Gmail a mano, vincular o quitar la ficha, código para cambiar la contraseña y borrar la cuenta.
+  - Las de organizadores, jueces y el administrador las ve pero no las toca. Cambiar roles sigue siendo solo del administrador.
+  - En el servidor: `GET /v1/admin/accounts` filtra por comunidad para el organizador; `verify`, `player`, `reset-code` y `delete` comprueban que la cuenta sea de rol jugador y de su comunidad (403 si no).
+- **Cuenta y ficha comparten apodo y teléfono**:
+  - Al vincular (desde Cuentas o al aceptar una solicitud de inscripción), la ficha toma el apodo de la cuenta y, si la cuenta tiene teléfono, también el teléfono. Si la cuenta no tiene teléfono y la ficha sí, la cuenta toma el de la ficha. La app avisa antes si la ficha va a cambiar de nombre.
+  - El cambio de la ficha queda como uno más (seq nuevo) y llega a todos al sincronizar. Si la ficha aún no está en el servidor, no se toca.
+  - Al editar la ficha (desde el perfil, la web o el teléfono del organizador al subirla), la cuenta vinculada toma su apodo y su teléfono. El @usuario no cambia nunca.
+- La app pasa a 0.3.1 (3).

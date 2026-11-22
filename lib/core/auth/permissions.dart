@@ -131,6 +131,15 @@ class Permissions {
   /// Copias .gtcg: el administrador y los organizadores.
   bool get canBackup => !webReadOnly && (isAdmin || role == AppRole.organizer);
 
-  /// Cuentas y roles.
-  bool get canManageAccounts => isAdmin && !local;
+  /// Cuentas: el administrador todas (y sus roles); el organizador las de su
+  /// comunidad, y solo cambia las de rol jugador (confirmar, vincular ficha,
+  /// código de contraseña y borrar).
+  bool get canManageAccounts => !local && !visitor && (isAdmin || _organizer);
+
+  /// Puede cambiar la cuenta [target] (no la propia para borrarla: eso lo
+  /// impide la pantalla). El organizador, solo cuentas de jugador.
+  bool canManageAccount(AppRole target) => !local && (isAdmin || (_organizer && target == AppRole.player));
+
+  /// Cambiar roles: solo el administrador.
+  bool get canChangeRoles => isAdmin && !local;
 }

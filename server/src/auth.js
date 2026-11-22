@@ -38,6 +38,58 @@ export function publicAccount(row) {
   };
 }
 
+/**
+ * Cuenta y ficha vinculadas comparten apodo y teléfono. Al vincular, la
+ * ficha toma el apodo de la cuenta; el teléfono, el de la cuenta si tiene y,
+ * si no, la cuenta toma el de la ficha. El cambio de la ficha queda como uno
+ * más (seq nuevo) y llega a todos al sincronizar. Si la ficha aún no está en
+ * el servidor, no hace nada (se iguala cuando se edite).
+ * [account]: fila de accounts (con player_id, nickname, phone, community_id).
+ */
+export async function syncLinkedPlayer(db, now, account, updatedBy) {
+  const community = account.community_id;
+  const pid = account.player_id;
+  if (!pid) return;
+  const r = await db
+    .prepare("SELECT data, changed_at FROM sync_rows WHERE community_id = ? AND tbl = 'players' AND id = ? AND deleted = 0")
+    .bind(community, pid)
+    .first();
+  if (!r?.data) return;
+  const data = JSON.parse(r.data);
+  const nickname = String(account.nickname ?? '').trim();
+  const phone = account.phone ? String(account.phone) : null;
+  const stmts = [];
+  let changed = false;
+  if (nickname && data.nickname !== nickname) {
+    data.nickname = nickname;
+    changed = true;
+  }
+  if (phone && data.phone !== phone) {
+    data.phone = phone;
+    changed = true;
+  }
+  const iso = new Date(now).toISOString();
+  if (changed) {
+    // Fechas como las guarda la app (texto ISO 8601).
+    data.updated_at = iso;
+    stmts.push(
+      db
+        .prepare(
+          `UPDATE sync_rows SET data = ?1, changed_at = ?2, updated_by = ?3, received_at = ?4,
+                  seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_rows WHERE community_id = ?5)
+            WHERE community_id = ?5 AND tbl = 'players' AND id = ?6`,
+        )
+        .bind(JSON.stringify(data), Math.max(now, Number(r.changed_at ?? 0) + 1), updatedBy, now, community, pid),
+    );
+  }
+  if (!phone && data.phone) {
+    stmts.push(
+      db.prepare('UPDATE accounts SET phone = ?, updated_at = ? WHERE id = ?').bind(String(data.phone), iso, account.id),
+    );
+  }
+  if (stmts.length) await db.batch(stmts);
+}
+
 export class AuthService {
   /**
    * @param {object} env  DB (D1), ADMIN_EMAIL, DEV_CODES, BREVO_API_KEY, MAIL_FROM…
@@ -435,11 +487,40 @@ export class AuthService {
     return { account: publicAccount(account), expiresAt: new Date(expires).toISOString() };
   }
 
-  // ───────────────────── Administrador ─────────────────────
+  // ───────────────────── Administrador y organizadores ─────────────────────
+
+  /** Administrador u organizador (el organizador, solo su comunidad). */
+  async requireManager(token) {
+    const a = await this.authenticate(token);
+    if (a.role !== 'admin' && a.role !== 'organizer') {
+      throw new ApiError(403, 'Solo el administrador o un organizador puede hacer esto.');
+    }
+    return a;
+  }
+
+  /**
+   * Cuenta [id] que [me] puede gestionar: el administrador, cualquiera; el
+   * organizador, solo las de rol jugador de su comunidad (no las de otros
+   * organizadores, jueces ni del administrador).
+   */
+  async managed(me, id) {
+    const a = await this.byId(id);
+    if (me.role === 'admin') return a;
+    if (a.community_id !== me.community_id || a.role !== 'player' || a.id === me.id) {
+      throw new ApiError(403, 'Solo puedes gestionar cuentas de jugadores de tu comunidad.');
+    }
+    return a;
+  }
 
   async listAccounts(token) {
-    await this.requireAdmin(token);
-    const r = await this.db.prepare('SELECT * FROM accounts ORDER BY username').all();
+    const me = await this.requireManager(token);
+    const r =
+      me.role === 'admin'
+        ? await this.db.prepare('SELECT * FROM accounts ORDER BY username').all()
+        : await this.db
+            .prepare('SELECT * FROM accounts WHERE community_id = ? ORDER BY username')
+            .bind(me.community_id)
+            .all();
     return { accounts: (r.results ?? []).map(publicAccount) };
   }
 
@@ -458,8 +539,8 @@ export class AuthService {
   }
 
   async linkPlayer(token, id, { playerId }) {
-    await this.requireAdmin(token);
-    await this.byId(id);
+    const me = await this.requireManager(token);
+    const a = await this.managed(me, id);
     const pid = playerId ? String(playerId) : null;
     if (pid) {
       const other = await this.db
@@ -472,6 +553,7 @@ export class AuthService {
       .prepare('UPDATE accounts SET player_id = ?, updated_at = ? WHERE id = ?')
       .bind(pid, this.iso(), id)
       .run();
+    if (pid) await syncLinkedPlayer(this.db, this.now(), { ...a, player_id: pid }, me.id);
     return { account: publicAccount(await this.byId(id)) };
   }
 
@@ -481,9 +563,9 @@ export class AuthService {
    * avisos de mesa y puestos de juez.
    */
   async deleteAccount(token, id) {
-    const me = await this.requireAdmin(token);
+    const me = await this.requireManager(token);
     if (id === me.id) throw bad('No puedes borrar tu propia cuenta.');
-    const a = await this.byId(id);
+    const a = await this.managed(me, id);
     await this.db.batch([
       this.db.prepare('DELETE FROM sessions WHERE account_id = ?').bind(id),
       this.db.prepare('DELETE FROM registrations WHERE account_id = ?').bind(id),
@@ -521,8 +603,8 @@ export class AuthService {
   /** Código para poner contraseña nueva, para mandarlo por WhatsApp
    *  cuando el correo no llega. Vale 15 minutos. */
   async adminResetCode(token, id) {
-    await this.requireAdmin(token);
-    const a = await this.byId(id);
+    const me = await this.requireManager(token);
+    const a = await this.managed(me, id);
     const code = this.newCode();
     await this.db
       .prepare(
@@ -534,8 +616,8 @@ export class AuthService {
   }
 
   async verifyManually(token, id) {
-    await this.requireAdmin(token);
-    const a = await this.byId(id);
+    const me = await this.requireManager(token);
+    const a = await this.managed(me, id);
     await this.db.batch([
       this.db.prepare('UPDATE accounts SET verified = 1, updated_at = ? WHERE id = ?').bind(this.iso(), id),
       this.db.prepare("DELETE FROM codes WHERE email = ? AND purpose = 'verify'").bind(a.email),

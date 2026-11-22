@@ -30,9 +30,13 @@ final _lastDecksProvider = FutureProvider.autoDispose.family<Map<String, Deck>, 
 /// Swiss se puede inscribir tarde (las rondas perdidas cuentan como derrotas)
 /// y retirar (drop) jugadores. Penalizaciones: menú de cada jugador.
 class RegistrationTab extends ConsumerStatefulWidget {
-  const RegistrationTab({super.key, required this.tournament});
+  const RegistrationTab({super.key, required this.tournament, this.readOnly = false});
 
   final Tournament tournament;
+
+  /// Lo lleva otro teléfono: se ve igual, pero sin cambiar nada (hasta tomar
+  /// el control).
+  final bool readOnly;
 
   @override
   ConsumerState<RegistrationTab> createState() => _RegistrationTabState();
@@ -47,6 +51,8 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
   bool _options = false;
 
   Tournament get tournament => widget.tournament;
+
+  bool get _readOnly => widget.readOnly;
 
   bool get _open => tournament.status == TournamentStatus.draft;
 
@@ -92,7 +98,9 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
                       ],
                     ),
                   ),
-                  if (_open)
+                  if (_readOnly)
+                    const SizedBox.shrink()
+                  else if (_open)
                     FilledButton.icon(
                       onPressed: () => _openRegisterSheet(context, list),
                       icon: const Icon(Icons.person_add_alt_1),
@@ -106,20 +114,21 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
                     ),
                   const SizedBox(width: 6),
                   // Opciones del torneo, plegadas para que se vea la lista.
-                  IconButton.outlined(
-                    tooltip: _options ? 'Ocultar opciones' : 'Opciones del torneo',
-                    onPressed: () => setState(() => _options = !_options),
-                    icon: Icon(_options ? Icons.expand_less : Icons.tune),
-                  ),
+                  if (!_readOnly)
+                    IconButton.outlined(
+                      tooltip: _options ? 'Ocultar opciones' : 'Opciones del torneo',
+                      onPressed: () => setState(() => _options = !_options),
+                      icon: Icon(_options ? Icons.expand_less : Icons.tune),
+                    ),
                 ],
               ),
             ),
             // Solicitudes pendientes: siempre a la vista (hay que atenderlas).
-            _PendingRequestsBanner(tournament: tournament),
+            _PendingRequestsBanner(tournament: tournament, readOnly: _readOnly),
             AnimatedSize(
               duration: const Duration(milliseconds: 200),
               alignment: Alignment.topCenter,
-              child: !_options
+              child: !_options || _readOnly
                   ? const SizedBox(width: double.infinity)
                   : Column(
                       children: [
@@ -135,6 +144,7 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
             PenaltiesSection(
               tournament: tournament,
               names: {for (final r in list) r.player.id: r.player.nickname},
+              readOnly: _readOnly,
             ),
             if (list.length > 8)
               Padding(
@@ -149,18 +159,19 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
                 ),
               ),
             if (list.isEmpty)
-              const SizedBox(
+              SizedBox(
                 height: 260,
                 child: EmptyState(
                   icon: Icons.how_to_reg_outlined,
                   title: 'Nadie inscrito todavía',
-                  subtitle: 'Pulsa "Inscribir" y elige a los jugadores.',
+                  subtitle: _readOnly ? null : 'Pulsa "Inscribir" y elige a los jugadores.',
                 ),
               )
             else if (shown.isEmpty)
               const SizedBox(height: 200, child: EmptyState(icon: Icons.search_off, title: 'Nadie coincide'))
             else
-              for (final r in shown) _RegisteredTile(key: ValueKey(r.player.id), tournament: tournament, item: r),
+              for (final r in shown)
+                _RegisteredTile(key: ValueKey(r.player.id), tournament: tournament, item: r, readOnly: _readOnly),
           ],
         );
       },
@@ -237,9 +248,12 @@ class _StartCard extends ConsumerWidget {
 
 /// "3 solicitudes por revisar" (inscripción desde la app).
 class _PendingRequestsBanner extends ConsumerWidget {
-  const _PendingRequestsBanner({required this.tournament});
+  const _PendingRequestsBanner({required this.tournament, this.readOnly = false});
 
   final Tournament tournament;
+
+  /// Solo se cuentan: las atiende el teléfono que lleva el torneo.
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -251,7 +265,7 @@ class _PendingRequestsBanner extends ConsumerWidget {
     return NeonCard(
       glow: true,
       padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
-      onTap: () => showModalBottomSheet<void>(
+      onTap: readOnly ? null : () => showModalBottomSheet<void>(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
@@ -262,10 +276,14 @@ class _PendingRequestsBanner extends ConsumerWidget {
           Icon(Icons.how_to_reg, color: AppColors.neon),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(pending == 1 ? '1 solicitud por revisar' : '$pending solicitudes por revisar',
+            child: Text(
+                [
+                  pending == 1 ? '1 solicitud por revisar' : '$pending solicitudes por revisar',
+                  if (readOnly) ' (las atiende quien lleva el torneo)',
+                ].join(),
                 style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
-          const Icon(Icons.chevron_right),
+          if (!readOnly) const Icon(Icons.chevron_right),
         ],
       ),
     );
@@ -273,10 +291,11 @@ class _PendingRequestsBanner extends ConsumerWidget {
 }
 
 class _RegisteredTile extends ConsumerWidget {
-  const _RegisteredTile({super.key, required this.tournament, required this.item});
+  const _RegisteredTile({super.key, required this.tournament, required this.item, this.readOnly = false});
 
   final Tournament tournament;
   final RegisteredPlayer item;
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -290,7 +309,7 @@ class _RegisteredTile extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       // El mazo se puede cambiar en cualquier momento, también con el torneo
       // terminado (no con la temporada cerrada: lo impide el DAO).
-      onTap: () => _pickDeck(context, ref),
+      onTap: readOnly ? null : () => _pickDeck(context, ref),
       child: Row(
         children: [
           if (item.deck != null)
@@ -339,16 +358,20 @@ class _RegisteredTile extends ConsumerWidget {
               label: 'Check-in',
               on: 'Hizo check-in',
               off: 'Sin check-in',
-              onChanged: (v) => runGuarded(
-                  context, () => dao.setCheckedIn(tournament.id, item.player.id, v)),
+              onChanged: readOnly
+                  ? null
+                  : (v) => runGuarded(context, () => dao.setCheckedIn(tournament.id, item.player.id, v)),
             ),
           _PaidCheck(
             paid: item.entry.paid,
-            onChanged: (v) => runGuarded(
-                context, () => dao.setPaid(tournament.id, item.player.id, v)),
+            onChanged: readOnly
+                ? null
+                : (v) => runGuarded(context, () => dao.setPaid(tournament.id, item.player.id, v)),
           ),
-          // Acciones menos frecuentes en el menú: la fila queda limpia.
-          PopupMenuButton<String>(
+          // Acciones menos frecuentes en el menú: la fila queda limpia
+          // (al consultar un torneo que lleva otro teléfono, no hay).
+          if (!readOnly)
+            PopupMenuButton<String>(
             tooltip: 'Más',
             icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
             onSelected: (v) => switch (v) {
@@ -443,7 +466,9 @@ class _PaidCheck extends StatelessWidget {
   });
 
   final bool paid;
-  final ValueChanged<bool> onChanged;
+
+  /// null: solo se ve (torneo que lleva otro teléfono).
+  final ValueChanged<bool>? onChanged;
   final String label;
   final String on;
   final String off;
@@ -454,7 +479,7 @@ class _PaidCheck extends StatelessWidget {
       message: paid ? on : off,
       child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        onTap: () => onChanged(!paid),
+        onTap: onChanged == null ? null : () => onChanged!(!paid),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: Column(
@@ -465,7 +490,7 @@ class _PaidCheck extends StatelessWidget {
                 height: 28,
                 child: Checkbox(
                   value: paid,
-                  onChanged: (v) => onChanged(v ?? false),
+                  onChanged: onChanged == null ? null : (v) => onChanged!(v ?? false),
                   activeColor: AppColors.neon,
                   checkColor: Theme.of(context).colorScheme.onPrimary,
                   materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,

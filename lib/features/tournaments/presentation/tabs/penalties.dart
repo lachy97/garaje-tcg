@@ -108,10 +108,13 @@ class _PenaltyDialogState extends State<_PenaltyDialog> {
 
 /// Lista plegable de penalizaciones del torneo, con opción de quitarlas.
 class PenaltiesSection extends ConsumerWidget {
-  const PenaltiesSection({super.key, required this.tournament, required this.names});
+  const PenaltiesSection({super.key, required this.tournament, required this.names, this.readOnly = false});
 
   final Tournament tournament;
   final Map<String, String> names;
+
+  /// Solo se ven (torneo que lleva otro teléfono).
+  final bool readOnly;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -130,7 +133,7 @@ class PenaltiesSection extends ConsumerWidget {
               p.round == 0 ? 'Antes de empezar' : 'Ronda ${p.round}',
               if (p.reason != null) p.reason!,
             ].join(' · ')),
-            trailing: IconButton(
+            trailing: readOnly ? null : IconButton(
               tooltip: 'Quitar',
               icon: Icon(Icons.delete_outline, color: AppColors.textSecondary),
               onPressed: () => runGuarded(context, () async {

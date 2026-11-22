@@ -140,7 +140,9 @@ test('administrador: roles, ficha, verificar a mano; jugador sin permiso', async
 
   tick(1);
   const leoS = (await call('POST', '/v1/auth/login', { identifier: 'leo', password: 'clave1234' })).data.session;
-  assert.equal((await call('GET', '/v1/admin/accounts', null, leoS.token)).status, 403);
+  // Organizador: ve las cuentas de su comunidad (1.19), pero no cambia roles.
+  assert.equal((await call('GET', '/v1/admin/accounts', null, leoS.token)).status, 200);
+  assert.equal((await call('POST', `/v1/admin/accounts/${admin.account.id}/role`, { role: 'player' }, leoS.token)).status, 403);
   assert.equal((await call('GET', '/v1/admin/accounts')).status, 401);
 });
 

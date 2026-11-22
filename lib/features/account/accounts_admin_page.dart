@@ -9,11 +9,13 @@ import '../../app/widgets/common.dart';
 import '../../core/auth/account.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/db/app_database.dart';
+import '../../core/sync/sync_service.dart';
 import '../players/presentation/players_page.dart' show playersProvider;
 import 'auth_pages.dart';
 
-/// Cuentas de la comunidad (solo administrador): rol, ficha de jugador
-/// vinculada y verificación manual si el código no llegó.
+/// Cuentas de la comunidad: rol, ficha de jugador vinculada y verificación
+/// manual si el código no llegó. El administrador, todas (y los roles); el
+/// organizador ve las de su comunidad y solo cambia las de rol jugador.
 final _accountsProvider = FutureProvider.autoDispose<List<Account>>((ref) async {
   final session = ref.watch(sessionProvider).value;
   if (session == null) return const [];
@@ -37,8 +39,9 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
     final players = ref.watch(playersProvider('')).value ?? const <Player>[];
     final byId = {for (final p in players) p.id: p};
     final names = {for (final p in players) p.id: p.nickname};
+    final perms = ref.watch(permissionsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('CUENTAS Y ROLES')),
+      appBar: AppBar(title: Text(perms.canChangeRoles ? 'CUENTAS Y ROLES' : 'CUENTAS')),
       body: AsyncView(
         value: accounts,
         builder: (all) {
@@ -72,7 +75,9 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
                 const SizedBox(height: 200, child: EmptyState(icon: Icons.search_off, title: 'Ninguna cuenta coincide')),
               for (final a in list)
                 NeonCard(
-                  onTap: () => _edit(context, ref, a, players),
+                  onTap: () => perms.canManageAccount(a.role)
+                      ? _edit(context, ref, a, players)
+                      : showMessage(context, 'Solo el administrador cambia las cuentas de ${a.role.label.toLowerCase()}.'),
                   child: Row(
                     children: [
                       Expanded(
@@ -119,15 +124,17 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text('@${a.username}', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-            ListTile(
-              leading: const Icon(Icons.badge_outlined),
-              title: const Text('Cambiar rol'),
-              subtitle: Text(a.role.label),
-              onTap: () => Navigator.pop(ctx, 'role'),
-            ),
+            if (ref.read(permissionsProvider).canChangeRoles)
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Cambiar rol'),
+                subtitle: Text(a.role.label),
+                onTap: () => Navigator.pop(ctx, 'role'),
+              ),
             ListTile(
               leading: const Icon(Icons.link),
               title: Text(a.playerId == null ? 'Vincular ficha de jugador' : 'Cambiar ficha vinculada'),
+              subtitle: const Text('La ficha toma el apodo y el teléfono de la cuenta'),
               onTap: () => Navigator.pop(ctx, 'link'),
             ),
             if (a.playerId != null)
@@ -280,8 +287,22 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
       case 'link':
         if (!context.mounted) return;
         final player = await _pickPlayer(context, players, a);
-        if (player == null) return;
+        if (player == null || !context.mounted) return;
+        // Cuenta y ficha comparten apodo: la ficha toma el de la cuenta.
+        if (player.nickname.trim() != a.nickname.trim()) {
+          final ok = await confirmDialog(
+            context,
+            title: 'Vincular «${player.nickname}»',
+            message: 'La ficha pasará a llamarse «${a.nickname}», como la cuenta @${a.username} '
+                '(en torneos y rankings). Sus resultados no cambian.'
+                '${a.phone == null ? '' : '\n\nTambién toma el teléfono de la cuenta.'}',
+            confirm: 'Vincular',
+          );
+          if (!ok) return;
+        }
         updated = await run(() => api.linkPlayer(session, accountId: a.id, playerId: player.id));
+        // Para ver enseguida el apodo nuevo de la ficha en este teléfono.
+        if (updated != null) ref.read(syncControllerProvider.notifier).sync().ignore();
       case 'unlink':
         updated = await run(() => api.linkPlayer(session, accountId: a.id));
       case 'verify':

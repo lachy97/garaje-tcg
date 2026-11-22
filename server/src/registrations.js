@@ -3,7 +3,7 @@
 // La inscripción de verdad (fila de tournament_players) la crea el teléfono
 // del organizador, que es el dueño del torneo; el servidor solo guarda las
 // solicitudes y su estado.
-import { ApiError } from './auth.js';
+import { ApiError, syncLinkedPlayer } from './auth.js';
 
 const bad = (m) => new ApiError(400, m);
 const DECK_MAX = 60;
@@ -408,6 +408,9 @@ export class RegistrationService {
         .prepare('UPDATE accounts SET player_id = ?, updated_at = ? WHERE id = ? AND community_id = ?')
         .bind(playerId, new Date(this.auth.now()).toISOString(), r.account_id, me.community_id)
         .run();
+      // Cuenta y ficha comparten apodo y teléfono.
+      const acc = await this.db.prepare('SELECT * FROM accounts WHERE id = ?').bind(r.account_id).first();
+      if (acc) await syncLinkedPlayer(this.db, this.auth.now(), acc, me.id);
     }
     return { registration: await this.setStatus(id, 'accepted', { playerId }) };
   }

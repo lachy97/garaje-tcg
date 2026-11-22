@@ -102,17 +102,20 @@ class _LoggedIn extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(
           account.playerId == null
-              ? 'Ficha de jugador: sin vincular (el administrador la vincula).'
+              ? 'Ficha de jugador: sin vincular (la vincula un organizador o el administrador).'
               : 'Ficha de jugador vinculada.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),
-        if (isAdmin) ...[
+        // Cuentas: el administrador todas; el organizador, las de su comunidad.
+        if (ref.watch(permissionsProvider).canManageAccounts) ...[
           const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: () => openAuthPage<void>(context, const AccountsAdminPage()),
             icon: const Icon(Icons.manage_accounts),
-            label: const Text('Cuentas y roles'),
+            label: Text(ref.watch(permissionsProvider).canChangeRoles ? 'Cuentas y roles' : 'Cuentas de jugadores'),
           ),
+        ],
+        if (isAdmin) ...[
           const SizedBox(height: 8),
           Text('Ver la app como (para probar qué ve cada rol):',
               style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
