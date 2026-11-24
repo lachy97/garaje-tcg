@@ -8,9 +8,58 @@ import '../../../../core/auth/account.dart';
 import '../../../../core/auth/auth_providers.dart';
 import '../../../../core/db/app_database.dart';
 import '../../../../core/db/database_provider.dart';
+import '../../../../core/notify/app_notifier.dart';
 import '../../../../core/registrations/registrations.dart';
 import '../../../../core/sync/sync_service.dart';
 import '../../../players/presentation/players_page.dart' show playersProvider;
+
+/// Acepta la solicitud [r] con la ficha [playerId] y la inscribe en este
+/// teléfono (el que lleva el torneo). Desde las solicitudes y desde el aviso.
+Future<void> acceptHere(RegistrationsApi api, AppDatabase db, RegistrationRequest r, String playerId) async {
+  await api.accept(r.id, playerId: playerId);
+  await db.tournamentsDao.registerPlayer(r.tournamentId, playerId, deckName: r.deckName);
+  await api.done(r.id);
+}
+
+/// Botón Aceptar / Rechazar del aviso de solicitud nueva (ver
+/// [kAcceptRequest]). El resultado se ve en el mismo aviso.
+Future<void> handleRequestAction(ProviderContainer c, String action) async {
+  final accept = action.startsWith(kAcceptRequest);
+  if (!accept && !action.startsWith(kRejectRequest)) return;
+  final parts = action.substring(kAcceptRequest.length).split('|');
+  if (parts.length != 2) return;
+  final [tid, rid] = parts;
+  final route = '/torneos/${Uri.encodeComponent(tid)}?solicitudes=1';
+  Future<void> tell(String title, String body) => AppNotifier.show('req:$rid', title, body, route: route);
+  final api = c.read(registrationsApiProvider);
+  if (api == null) return tell('No se pudo responder', 'Inicia sesión y vuelve a intentarlo.');
+  try {
+    final r = (await api.forTournament(tid)).where((x) => x.id == rid).firstOrNull;
+    if (r == null || r.status != RegistrationStatus.pending) {
+      await tell('Solicitud ya respondida', '${r?.nickname ?? 'Esa solicitud'} ya no está pendiente.');
+      return;
+    }
+    if (!accept) {
+      await api.reject(rid);
+      await tell('Solicitud rechazada', '${r.nickname} no entra en el torneo.');
+      return;
+    }
+    final db = c.read(databaseProvider);
+    final playerId = r.linked ? r.playerId : null;
+    if (playerId == null || await db.playersDao.getById(playerId) == null) {
+      await tell('Falta su ficha', 'Toca para elegir la ficha de ${r.nickname} y aceptarlo.');
+      return;
+    }
+    await acceptHere(api, db, r, playerId);
+    final t = await db.tournamentsDao.getById(tid);
+    await tell('Inscrito', '${r.nickname} ya está en ${t?.name ?? 'el torneo'}.');
+    await c.read(syncControllerProvider.notifier).sync();
+  } on AuthException catch (e) {
+    await tell('No se pudo responder', e.message);
+  } catch (e) {
+    await tell('No se pudo responder', 'Sin conexión: toca para abrir las solicitudes. ($e)');
+  }
+}
 
 /// Inscripción desde la app (organizador, torneo en inscripción): abrirla,
 /// elegir si las solicitudes se aceptan solas o a mano, y ver las solicitudes.
@@ -232,9 +281,7 @@ class _RequestsSheetState extends ConsumerState<RequestsSheet> {
         } else if (await db.playersDao.getById(playerId) == null) {
           throw AuthException('La ficha de @${r.username} no está en este teléfono.');
         }
-        await api.accept(r.id, playerId: playerId);
-        await db.tournamentsDao.registerPlayer(t.id, playerId, deckName: r.deckName);
-        await api.done(r.id);
+        await acceptHere(api, db, r, playerId);
         await ref.read(syncControllerProvider.notifier).sync();
       }, '${r.nickname} inscrito');
 

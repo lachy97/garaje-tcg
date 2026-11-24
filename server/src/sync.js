@@ -352,6 +352,16 @@ export class SyncService {
         visible.add(j.tournament_id);
       }
     }
+    // Ayudante: juez de todos los torneos en juego de su comunidad.
+    const helper = me.role === 'helper';
+    if (helper) {
+      for (const t of tinfo.values()) {
+        if (t.status === 'swiss' || t.status === 'topCut') {
+          judged.add(t.id);
+          visible.add(t.id);
+        }
+      }
+    }
     for (const t of tinfo.values()) {
       if (isOrganizer && t.owner_id === me.id) {
         owned.add(t.id);
@@ -399,13 +409,16 @@ export class SyncService {
         const tid = r.tournament_id;
         const mine = owned.has(tid);
         const staff = mine || judged.has(tid);
+        // El ayudante que juega ese torneo no ve los mazos de los demás
+        // (sería ventaja): arbitra, pero los mazos los ve como un jugador.
+        const seesDecks = staff && !(helper && enrolled.has(tid));
         if (r.tbl === 'penalties' && r.player_id !== pid && !staff) return;
-        if (r.tbl === 'deck_lists' && !staff && r.player_id !== pid && hiddenLists.has(tid)) return;
+        if (r.tbl === 'deck_lists' && !seesDecks && r.player_id !== pid && hiddenLists.has(tid)) return;
         const o = out(r);
         if (!mine) for (const k of ORGANIZER_ONLY[r.tbl] ?? []) delete o.data[k];
         // Torneo sin terminar: sin el mazo de los demás (al terminar se
         // vuelve a enviar entero).
-        if (!staff && tinfo.get(tid)?.status !== 'finished') SyncService.hideDecks(r.tbl, o.data, pid);
+        if (!seesDecks && tinfo.get(tid)?.status !== 'finished') SyncService.hideDecks(r.tbl, o.data, pid);
         rows.set(key, o);
       }
     };

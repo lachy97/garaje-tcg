@@ -264,7 +264,13 @@ class _DuelPageState extends ConsumerState<DuelPage> {
               height: MediaQuery.sizeOf(ctx).height * 0.6,
               child: Padding(
                 padding: const EdgeInsets.only(top: 16),
-                child: _LogSheet(match: m),
+                child: _LogSheet(
+                  // Tocar una línea vuelve a ese momento del duelo.
+                  onGoTo: (i) {
+                    _act((m) => m.goTo(i));
+                    Navigator.of(ctx).pop();
+                  },
+                ),
               ),
             ),
           ),
@@ -468,12 +474,25 @@ class _HalfState extends State<_Half> {
                 ),
               ),
               _corner(Icons.undo, 'Deshacer', m.canUndo ? () => widget.onAct((m) => m.undo()) : null),
+              // Ir adelante: solo tras deshacer (o volver a un momento del
+              // registro) y mientras no se haga otra operación.
+              if (m.canRedo) _corner(Icons.redo, 'Ir adelante', () => widget.onAct((m) => m.redo())),
               _corner(Icons.rotate_90_degrees_cw_outlined, 'Girar este lado 90°', widget.onRotate),
               _corner(Icons.more_vert, 'Opciones', widget.onMenu),
             ],
           ),
           // LP: grandes, y más pequeños con el teclado abierto (deja sitio).
-          if (_keypad) SizedBox(height: 56, child: _lp(lp, color, small: true)) else Expanded(child: _lp(lp, color)),
+          if (_keypad)
+            SizedBox(height: 56, child: _lp(lp, color, small: true))
+          else
+            // Tocar los LP abre el teclado.
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => setState(() => _keypad = true),
+                child: _lp(lp, color),
+              ),
+            ),
           // Barra de LP (de 8000 a 0).
           ClipRRect(
             borderRadius: BorderRadius.circular(4),
@@ -587,9 +606,9 @@ class _HalfState extends State<_Half> {
           () => setState(() => _add = !_add),
           color: _add ? _pal.neon : _pal.loss,
         ),
-        amount(50),
         amount(100),
         amount(500),
+        amount(800),
         amount(1000),
         quick('½', () => widget.onAct((m) => m.halve(p))),
         square(const Icon(Icons.dialpad), () => setState(() => _keypad = true)),
@@ -770,46 +789,81 @@ class _Clocks extends StatelessWidget {
 
 // ───────────────────────────── Registro ─────────────────────────────
 
-class _LogSheet extends StatelessWidget {
-  const _LogSheet({required this.match});
+class _LogSheet extends ConsumerWidget {
+  const _LogSheet({required this.onGoTo});
 
-  final DuelMatch match;
+  /// Volver al momento de la línea (posición en registro + deshecho).
+  final ValueChanged<int> onGoTo;
 
   @override
-  Widget build(BuildContext context) {
-    final m = match;
-    final entries = m.log.reversed.toList();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final m = ref.watch(duelProvider);
+    if (m == null) return const SizedBox.shrink();
+    // Lo hecho y, encima, lo deshecho (se puede recuperar con "ir adelante"
+    // o tocándolo). Lo más reciente arriba.
+    final all = [...m.log, ...m.future];
+    final now = m.log.length - 1;
     String hm(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
     return Column(
       children: [
         const Padding(
-          padding: EdgeInsets.only(bottom: 8),
+          padding: EdgeInsets.only(bottom: 4),
           child: Text('REGISTRO DE LA PARTIDA', style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 1)),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            'Toca una línea para volver a ese momento del duelo. Con la flecha de ir adelante vuelves a como '
+            'estaba; si haces otra operación, ya no.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: _pal.textSecondary),
+          ),
+        ),
         Expanded(
-          child: entries.isEmpty
+          child: all.isEmpty
               ? const EmptyState(icon: Icons.receipt_long_outlined, title: 'Sin cambios todavía')
               : ListView.builder(
-                  itemCount: entries.length,
-                  itemBuilder: (_, i) {
-                    final e = entries[i];
+                  itemCount: all.length,
+                  itemBuilder: (_, k) {
+                    final i = all.length - 1 - k;
+                    final e = all[i];
+                    final undone = i > now;
+                    final current = i == now;
+                    final can = !current && m.canGoTo(i);
                     final who = e.player == null ? '' : '${m.names[e.player!]} · ';
                     final lp = e.kind == 'lp' && e.from != null && e.to != null;
                     final delta = lp ? e.to! - e.from! : 0;
+                    final dim = undone ? _pal.textDisabled : null;
                     return ListTile(
                       dense: true,
+                      selected: current,
+                      selectedTileColor: _pal.neon.withValues(alpha: 0.08),
+                      onTap: can ? () => onGoTo(i) : null,
                       leading: Icon(switch (e.kind) {
                         'coin' => Icons.monetization_on_outlined,
                         'dice' => Icons.casino_outlined,
                         'game' => Icons.emoji_events_outlined,
                         'turn' => Icons.play_arrow,
                         _ => delta >= 0 ? Icons.add_circle_outline : Icons.remove_circle_outline,
-                      }, color: lp ? (delta >= 0 ? _pal.neon : _pal.loss) : _pal.textSecondary),
+                      }, color: dim ?? (lp ? (delta >= 0 ? _pal.neon : _pal.loss) : _pal.textSecondary)),
                       title: Text(
                         lp ? '$who${e.from} → ${e.to}' : '$who${e.text}',
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: dim,
+                          decoration: undone ? TextDecoration.lineThrough : null,
+                        ),
                       ),
-                      subtitle: lp ? Text(e.text) : null,
+                      subtitle: !lp && !current && !undone
+                          ? null
+                          : Text(
+                              [
+                                if (lp) e.text,
+                                if (current) 'Ahora',
+                                if (undone) 'Deshecho · toca para volver',
+                              ].join(' · '),
+                              style: TextStyle(fontSize: 12, color: current ? _pal.neon : _pal.textSecondary),
+                            ),
                       trailing: Text(
                         'D${e.game} · ${hm(e.at)}',
                         style: TextStyle(fontSize: 12, color: _pal.textSecondary),

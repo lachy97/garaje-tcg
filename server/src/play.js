@@ -237,6 +237,16 @@ export class PlayService {
 
   // ───────────────────── Organizador ─────────────────────
 
+  /** Torneo en juego (Swiss o Top Cut). */
+  static live(t) {
+    return t?.status === 'swiss' || t?.status === 'topCut';
+  }
+
+  /** El ayudante también juega: no arbitra su propia mesa. */
+  static ownTable(me, ...playerIds) {
+    return me.role === 'helper' && Boolean(me.player_id) && playerIds.includes(me.player_id);
+  }
+
   /** ¿Es juez de ese torneo? */
   async isJudge(me, tournamentId) {
     const r = await this.db
@@ -252,7 +262,9 @@ export class PlayService {
     const t = await this.row(me.community_id, 'tournaments', tournamentId);
     if (!t) throw new ApiError(404, 'Ese torneo no existe.');
     const boss = me.role === 'admin' || (me.role === 'organizer' && t._owner === me.id);
-    if (!boss && !(judges && (await this.isJudge(me, tournamentId)))) {
+    // Ayudante: juez de todos los torneos en juego de su comunidad.
+    const helper = me.role === 'helper' && PlayService.live(t);
+    if (!boss && !(judges && (helper || (await this.isJudge(me, tournamentId))))) {
       throw new ApiError(403, judges ? 'Solo el organizador y los jueces del torneo.' : 'Solo el organizador del torneo puede hacer esto.');
     }
     return me;
@@ -297,7 +309,10 @@ export class PlayService {
     const r = await this.byId(id);
     // Los jueces pueden marcar avisos como atendidos; aplicar resultados,
     // drops y demás lo hace el teléfono del organizador.
-    await this.manager(token, r.tournament_id, { judges: ['judge', 'report'].includes(r.kind) });
+    const me = await this.manager(token, r.tournament_id, { judges: ['judge', 'report'].includes(r.kind) });
+    if (PlayService.ownTable(me, r.player_id, r.target_player)) {
+      throw new ApiError(403, 'Es de tu propia mesa: lo atiende otro juez o el organizador.');
+    }
     if (!['open', 'proposed', 'confirmed', 'disputed'].includes(r.status)) return { action: PlayService.out(r) };
     await this.set(id, { status: 'done' });
     return { action: PlayService.out(await this.byId(id)) };
@@ -338,6 +353,9 @@ export class PlayService {
     const me = await this.manager(token, body?.tournamentId, { judges: true });
     const m = await this.row(me.community_id, 'matches', body?.matchId);
     if (!m || m.tournament_id !== body.tournamentId) throw new ApiError(404, 'Esa mesa no existe.');
+    if (PlayService.ownTable(me, m.player1_id, m.player2_id)) {
+      throw new ApiError(403, 'Es tu propia mesa: la arbitra otro juez o el organizador.');
+    }
     return { me, m };
   }
 
@@ -392,6 +410,7 @@ export class PlayService {
       .bind(me.community_id, body.tournamentId, target)
       .first();
     if (!e) throw bad('Ese jugador no está en el torneo.');
+    if (PlayService.ownTable(me, target)) throw new ApiError(403, 'No puedes penalizarte a ti mismo.');
     const note = typeof body?.reason === 'string' ? body.reason.trim().slice(0, NOTE_MAX) : null;
     const id = await this.insert(me, {
       tournamentId: body.tournamentId, matchId: body?.matchId ?? null, kind: 'penalty',
@@ -465,6 +484,23 @@ export class PlayService {
       .prepare('SELECT tournament_id FROM tournament_staff WHERE account_id = ?')
       .bind(me.id)
       .all();
-    return { tournaments: (q.results ?? []).map((r) => r.tournament_id) };
+    const ids = new Set((q.results ?? []).map((r) => r.tournament_id));
+    // Ayudante: todos los torneos en juego de su comunidad.
+    if (me.role === 'helper') {
+      for (const id of await PlayService.liveTournaments(this.db, me.community_id)) ids.add(id);
+    }
+    return { tournaments: [...ids] };
+  }
+
+  /** Torneos en juego de una comunidad (por el índice de estado). */
+  static async liveTournaments(db, community) {
+    const q = await db
+      .prepare(
+        `SELECT id FROM sync_rows WHERE community_id = ? AND tbl = 'tournaments' AND deleted = 0
+            AND json_extract(data, '$.status') IN ('swiss', 'topCut') AND json_extract(data, '$.deleted_at') IS NULL`,
+      )
+      .bind(community)
+      .all();
+    return (q.results ?? []).map((r) => r.id);
   }
 }

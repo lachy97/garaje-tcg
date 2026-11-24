@@ -146,5 +146,52 @@ void main() {
     expect(m.elapsed(0, t3), const Duration(minutes: 3, seconds: 10));
     expect(m.turn, 3);
   });
-}
 
+  test('registro: volver a un momento, rehacer y perderlo al operar', () {
+    final m = DuelMatch(names: ['Yo', 'Rival']);
+    m.damage(1, 1000); // 0: 7000
+    m.note('Moneda: cara', kind: 'coin'); // 1
+    m.damage(1, 2000); // 2: 5000
+    m.damage(0, 500); // 3: Yo 7500
+    expect(m.canGoTo(0), isTrue);
+
+    // Tocar la moneda (línea 1): como estaba justo después (7000, la moneda).
+    m.goTo(1);
+    expect(m.lp, [8000, 7000]);
+    expect(m.log.length, 2);
+    expect(m.future.map((e) => e.to), [5000, 7500]);
+
+    // Hacia delante con rehacer, o tocando una línea deshecha.
+    m.redo();
+    expect(m.lp, [8000, 5000]);
+    m.goTo(3);
+    expect(m.lp, [7500, 5000]);
+    expect(m.future, isEmpty);
+
+    // Volver al principio y operar: lo deshecho se pierde.
+    m.goTo(0);
+    expect(m.lp, [8000, 7000]);
+    m.damage(0, 100);
+    expect(m.canRedo, isFalse);
+    expect(m.future, isEmpty);
+    expect(m.lp, [7900, 7000]);
+
+    // Moneda o dado también cuentan como operación.
+    m.goTo(0);
+    expect(m.canRedo, isTrue);
+    m.note('Dado: 3', kind: 'dice');
+    expect(m.canRedo, isFalse);
+  });
+
+  test('registro: no se vuelve a duelos ya cerrados', () {
+    final m = DuelMatch(names: ['Yo', 'Rival']);
+    m.damage(1, 8000);
+    m.endGame(0);
+    m.nextGame();
+    m.damage(0, 1000);
+    expect(m.canGoTo(0), isFalse);
+    expect(m.canGoTo(1), isTrue, reason: 'fin del duelo 1: LP a 8000');
+    m.goTo(1);
+    expect(m.lp, [8000, 8000]);
+  });
+}

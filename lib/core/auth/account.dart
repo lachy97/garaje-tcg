@@ -21,6 +21,11 @@ enum AppRole {
   /// organizador del torneo).
   judge('Juez'),
 
+  /// Ayudante (como mucho 2 por comunidad): juez de todos los torneos en
+  /// juego, sin que el organizador lo añada, y además puede jugarlos (no
+  /// arbitra su propia mesa ni ve los mazos ajenos del torneo que juega).
+  helper('Ayudante'),
+
   /// Toda la comunidad.
   player('Jugador');
 

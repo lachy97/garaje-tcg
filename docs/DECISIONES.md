@@ -603,3 +603,22 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - El cambio de la ficha queda como uno más (seq nuevo) y llega a todos al sincronizar. Si la ficha aún no está en el servidor, no se toca.
   - Al editar la ficha (desde el perfil, la web o el teléfono del organizador al subirla), la cuenta vinculada toma su apodo y su teléfono. El @usuario no cambia nunca.
 - La app pasa a 0.3.1 (3).
+
+## Avisos con botones, mazos ocultos, Ayudante y calculadora (24/11) — servidor 1.20.0, app 0.3.2 (4)
+- **Aceptar o rechazar desde el aviso**: el aviso de solicitud nueva trae los botones **Aceptar** y **Rechazar**.
+  - Aceptar solo sale si la cuenta ya tiene ficha vinculada. Si no la tiene, al tocar el aviso se abren las solicitudes para elegir la ficha.
+  - Al tocar un botón se abre la app y se hace la acción: aceptar inscribe al jugador en este teléfono (el mismo código que en Solicitudes, `acceptHere`) y sincroniza. Rechazar va sin motivo.
+  - El resultado se ve en el mismo aviso ("Inscrito", "Solicitud rechazada", "Solicitud ya respondida", "Falta su ficha" o el error). Tocarlo abre las solicitudes.
+  - Android no deja hacerlo sin abrir la app sin un proceso aparte en segundo plano (con su propia base de datos), y eso se descartó por riesgo.
+- **Mazos durante el torneo**: en Clasificación y Rondas, mientras se juega, cada jugador solo ve su propio mazo. Los ven el administrador, los organizadores y los jueces del torneo; al terminar, todos.
+  - El servidor ya no enviaba los mazos ajenos desde la 1.15. Ahora la app tampoco los enseña aunque los tenga, por ejemplo al ver la app como jugador o con datos bajados antes.
+  - Donde falta el mazo ya no sale "Sin mazo".
+- **Rol Ayudante** (`helper`): como mucho **2 por comunidad**.
+  - Lo dan el administrador (Cuentas y roles) y los organizadores (Cuentas de jugadores, solo entre Jugador y Ayudante). El servidor rechaza un tercero.
+  - Es juez de **todos los torneos en juego** de la comunidad sin que lo añadan: vista de sala, poner resultados, tiempo extra, penalizaciones, atender avisos y confirmar los reportes.
+  - **Puede jugar** esos torneos. No arbitra su propia mesa: el servidor lo rechaza y la vista de sala lo avisa. Tampoco se penaliza a sí mismo.
+  - En el torneo que juega **no ve los mazos de los demás** mientras dura (el servidor no se los envía), aunque lo arbitre.
+  - Sus torneos de juez son los que están en juego: cuando uno empieza o termina, su teléfono vuelve a bajar los datos, como un juez al que añaden.
+  - El organizador también puede gestionar las cuentas de los ayudantes (confirmar, ficha, código y borrar).
+- **Calculadora**: volver a un momento del registro y "Ir adelante", botones ±800 en lugar de ±50, y tocar los LP abre el teclado (ver `docs/CALCULADORA_VIDA.md` §4d).
+- La app pasa a 0.3.2 (4).

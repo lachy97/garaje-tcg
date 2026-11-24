@@ -137,9 +137,26 @@ class Permissions {
   bool get canManageAccounts => !local && !visitor && (isAdmin || _organizer);
 
   /// Puede cambiar la cuenta [target] (no la propia para borrarla: eso lo
-  /// impide la pantalla). El organizador, solo cuentas de jugador.
-  bool canManageAccount(AppRole target) => !local && (isAdmin || (_organizer && target == AppRole.player));
+  /// impide la pantalla). El organizador, solo cuentas de jugador o
+  /// ayudante.
+  bool canManageAccount(AppRole target) =>
+      !local && (isAdmin || (_organizer && (target == AppRole.player || target == AppRole.helper)));
 
-  /// Cambiar roles: solo el administrador.
+  /// Todos los roles: solo el administrador.
   bool get canChangeRoles => isAdmin && !local;
+
+  /// Roles que puede dar: el administrador, todos; el organizador, Jugador o
+  /// Ayudante (como mucho 2 ayudantes por comunidad; lo comprueba el
+  /// servidor).
+  List<AppRole> get rolesToGive => canChangeRoles
+      ? AppRole.values
+      : _organizer
+          ? const [AppRole.player, AppRole.helper]
+          : const [];
+
+  /// Ve con qué mazo juega cada uno en un torneo sin terminar: el
+  /// administrador, los organizadores y sus jueces ([judging]). El ayudante
+  /// que juega ese torneo, no ([enrolled]). Terminado, todos.
+  bool canSeeTournamentDecks({required bool finished, required bool judging, bool enrolled = false}) =>
+      finished || isAdmin || _organizer || (judging && !(role == AppRole.helper && enrolled));
 }

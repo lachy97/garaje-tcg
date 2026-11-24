@@ -125,6 +125,14 @@ Estudio de noviembre de 2026. Se revisaron las apps de LP de Yu-Gi-Oh! más usad
   - **Abismo**: morado.
   - **Papel**: claro.
 
+## 4d. Cambios del 24/11
+- **Volver a un momento del registro**: en Opciones → Registro de la partida, tocar una línea deja el duelo como estaba justo después de ella (LP; deshace lo posterior).
+  - Lo deshecho sigue en el registro, tachado y en gris ("Deshecho · toca para volver"). Se recupera tocándolo o con la flecha **Ir adelante**, que aparece junto a Deshacer en la esquina de cada lado.
+  - Cualquier operación nueva (cambiar LP, moneda, dado, empezar el reloj) borra lo deshecho y ya no se puede volver.
+  - Solo dentro del duelo en curso y de lo que se puede deshacer (`DuelMatch.goTo`, `canGoTo`, `future`).
+- **Botones rápidos**: ±100, ±500, **±800** y ±1000 (antes ±50).
+- **Tocar los LP** abre el teclado.
+
 ## 5. Fases
 1. **MVP (lo del torneo)**: pantalla espejada, teclado + botones rápidos + ½, aviso del cambio, deshacer y rehacer, registro, estado que no se pierde, moneda y dado, pantalla encendida, partida Bo3 y "Reportar" desde Mi mesa con el tiempo de la ronda.
 2. **Mejoras**: VS de batalla, notas en el registro, deslizar para ±100, sonidos, animación configurable, turnos extra al acabar el tiempo y compartir el registro (texto).

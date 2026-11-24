@@ -5,6 +5,7 @@ import '../../../app/theme.dart';
 import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/auth/account.dart';
+import '../../../core/auth/auth_providers.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/play/play.dart';
 import '../../../core/sync/sync_service.dart';
@@ -81,8 +82,15 @@ class _TableTile extends ConsumerWidget {
         : done && m.games1 != null
             ? '${m.games1}-${m.gamesDraw ?? 0}-${m.games2}'
             : null;
+    // El ayudante que también juega no arbitra su propia mesa.
+    final me = ref.watch(permissionsProvider).playerId;
+    final own = me != null && (m.player1Id == me || m.player2Id == me);
     return NeonCard(
-      onTap: m.isBye ? null : () => _actions(context, ref, p1, p2),
+      onTap: m.isBye
+          ? null
+          : own
+              ? () => showMessage(context, 'Es tu mesa: la arbitra otro juez o el organizador.')
+              : () => _actions(context, ref, p1, p2),
       child: Row(
         children: [
           SizedBox(

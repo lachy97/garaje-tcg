@@ -16,6 +16,10 @@ import '../play/play.dart';
 import '../registrations/registrations.dart';
 import 'tournament_keeper.dart';
 
+/// Botones del aviso de solicitud nueva: "reg:acc|torneo|solicitud".
+const kAcceptRequest = 'reg:acc|';
+const kRejectRequest = 'reg:rej|';
+
 /// Avisos en el teléfono sin servicios de Google: los genera la propia app
 /// cuando sincroniza (cada 30 s con la app abierta o recién cerrada). Si el
 /// sistema cierra la app, los avisos llegan al volver a abrirla.
@@ -31,12 +35,13 @@ class AppNotifier {
     try {
       await _plugin.initialize(
         const InitializationSettings(android: AndroidInitializationSettings('ic_notification')),
-        onDidReceiveNotificationResponse: (r) => _handle(r.payload),
+        onDidReceiveNotificationResponse: _response,
       );
       _ready = true;
-      // La app se abrió tocando un aviso.
+      // La app se abrió tocando un aviso (o uno de sus botones).
       final launch = await _plugin.getNotificationAppLaunchDetails();
-      if (launch?.didNotificationLaunchApp ?? false) _handle(launch!.notificationResponse?.payload);
+      final r = launch?.notificationResponse;
+      if ((launch?.didNotificationLaunchApp ?? false) && r != null) _response(r);
     } catch (_) {
       // Sin avisos en este teléfono: la app sigue igual.
     }
@@ -45,6 +50,36 @@ class AppNotifier {
   /// Abre una pantalla de la app (la pone el router al arrancar).
   static void Function(String route)? _open;
   static String? _pending;
+
+  /// Tocar el aviso abre su pantalla; tocar un botón (Aceptar / Rechazar)
+  /// hace esa acción.
+  static void _response(NotificationResponse r) {
+    final action = r.actionId;
+    if (action != null && action.isNotEmpty) {
+      final run = _onAction;
+      if (run == null) {
+        _pendingActions.add(action); // la app aún no está lista
+      } else {
+        run(action);
+      }
+      return;
+    }
+    _handle(r.payload);
+  }
+
+  static void Function(String action)? _onAction;
+  static final List<String> _pendingActions = [];
+
+  /// Quién hace las acciones de los botones de los avisos (la pone la app
+  /// al arrancar, con acceso a la base y al servidor).
+  static void attachActions(void Function(String action) run) {
+    _onAction = run;
+    final pending = [..._pendingActions];
+    _pendingActions.clear();
+    for (final a in pending) {
+      run(a);
+    }
+  }
 
   static void _handle(String? route) {
     if (route == null || route.isEmpty) return;
@@ -87,8 +122,15 @@ class AppNotifier {
     await requestPermission();
   }
 
-  /// [route]: pantalla que se abre al tocar el aviso.
-  static Future<void> show(String key, String title, String body, {String? route}) async {
+  /// [route]: pantalla que se abre al tocar el aviso. [actions]: botones
+  /// (id, texto); al tocarlos se abre la app y hace la acción.
+  static Future<void> show(
+    String key,
+    String title,
+    String body, {
+    String? route,
+    List<(String, String)> actions = const [],
+  }) async {
     await init();
     if (!_ready) return;
     try {
@@ -97,7 +139,7 @@ class AppNotifier {
         title,
         body,
         payload: route,
-        const NotificationDetails(
+        NotificationDetails(
           android: AndroidNotificationDetails(
             'garage_avisos',
             'Avisos del torneo',
@@ -106,7 +148,11 @@ class AppNotifier {
             priority: Priority.high,
             // Icono pequeño: la casa del logo en blanco (Android lo tiñe).
             icon: 'ic_notification',
-            color: Color(0xFF8CF04C),
+            color: const Color(0xFF8CF04C),
+            actions: [
+              for (final (id, label) in actions)
+                AndroidNotificationAction(id, label, showsUserInterface: true, cancelNotification: true),
+            ],
           ),
         ),
       );
@@ -185,10 +231,17 @@ Future<void> checkNotifications(Ref ref) async {
     final fresh = <String>[];
 
     // [slot]: avisos que se sustituyen (reportado → confirmado de una mesa).
-    Future<void> notify(String key, String title, String body, {String? route, String? slot}) async {
+    Future<void> notify(
+      String key,
+      String title,
+      String body, {
+      String? route,
+      String? slot,
+      List<(String, String)> actions = const [],
+    }) async {
       if (seen.contains(key) || fresh.contains(key)) return;
       fresh.add(key);
-      await AppNotifier.show(slot ?? key, title, body, route: route);
+      await AppNotifier.show(slot ?? key, title, body, route: route, actions: actions);
     }
 
     String tournament(String id) => '/torneos/${Uri.encodeComponent(id)}';
@@ -310,9 +363,22 @@ Future<void> checkNotifications(Ref ref) async {
         final reqs = await RegistrationsApi(http, session).forTournament(t.id);
         for (final r in reqs) {
           if (r.status == RegistrationStatus.pending) {
-            // Al tocarlo se abren las solicitudes del torneo para aceptarla.
-            await notify('req:${r.id}', 'Nueva solicitud', '${r.nickname} quiere inscribirse en ${t.name}. Toca para responder.',
-                route: '${tournament(t.id)}?solicitudes=1');
+            // Aceptar o rechazar desde el propio aviso. Aceptar, solo si
+            // la cuenta ya tiene ficha (si no, hay que elegirla: al tocar el
+            // aviso se abren las solicitudes del torneo).
+            final ids = '${t.id}|${r.id}';
+            await notify(
+              'req:${r.id}',
+              'Nueva solicitud',
+              r.linked
+                  ? '${r.nickname} quiere inscribirse en ${t.name}${r.deckName == null ? '' : ' con ${r.deckName}'}.'
+                  : '${r.nickname} quiere inscribirse en ${t.name}. Toca para elegir su ficha.',
+              route: '${tournament(t.id)}?solicitudes=1',
+              actions: [
+                if (r.linked) ('$kAcceptRequest$ids', 'Aceptar'),
+                ('$kRejectRequest$ids', 'Rechazar'),
+              ],
+            );
           }
         }
       } on AuthException {

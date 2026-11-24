@@ -12,6 +12,7 @@ import '../features/license/admin_page.dart';
 import '../features/settings/settings_page.dart';
 import '../features/tournaments/presentation/create_tournament_page.dart';
 import '../features/tournaments/presentation/tournament_detail_page.dart';
+import '../features/tournaments/presentation/tabs/online_registration.dart' show handleRequestAction;
 import '../features/tournaments/presentation/tournaments_page.dart';
 import '../core/auth/auth_providers.dart';
 import '../core/notify/app_notifier.dart';
@@ -124,6 +125,9 @@ class HomeShell extends ConsumerWidget {
       // Tocar un aviso abre su pantalla (Mi mesa, el torneo, sus solicitudes).
       final router = ref.read(routerProvider);
       AppNotifier.attach((route) => route == '/torneos' ? router.go(route) : router.push(route));
+      // Botones de los avisos (aceptar o rechazar una solicitud).
+      final container = ProviderScope.containerOf(context, listen: false);
+      AppNotifier.attachActions((action) => handleRequestAction(container, action));
     });
     final allPlayers = perms.canSeeAllPlayers;
     return PopScope(

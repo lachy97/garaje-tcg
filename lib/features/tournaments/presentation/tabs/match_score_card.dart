@@ -29,7 +29,12 @@ class MatchScoreCard extends ConsumerStatefulWidget {
     this.compact = false,
     this.onToggle,
     this.highlightPlayerId,
+    this.deckOwners,
   });
+
+  /// Torneo en juego visto por un jugador: solo se ven los mazos de estas
+  /// fichas (la suya). null = todos.
+  final Set<String>? deckOwners;
 
   /// Una sola línea (mesa con resultado o solo consulta). Al tocarla se
   /// abre si se puede editar.
@@ -80,6 +85,13 @@ extension on _Pick {
 }
 
 class _MatchScoreCardState extends ConsumerState<MatchScoreCard> {
+  /// Nombre del mazo de [playerId] (null si está oculto para esta cuenta).
+  String? _deck(String? playerId, String? deckId) {
+    final owners = widget.deckOwners;
+    if (owners != null && !owners.contains(playerId)) return null;
+    return widget.deckNames[deckId];
+  }
+
   /// Evita dobles toques mientras se guarda.
   bool _saving = false;
 
@@ -159,7 +171,7 @@ class _MatchScoreCardState extends ConsumerState<MatchScoreCard> {
               p2Wins: false,
               mine: widget.highlightPlayerId == m.player1Id,
             )
-          : _ByeCard(name: p1, deck: widget.deckNames[m.deck1Id]);
+          : _ByeCard(name: p1, deck: _deck(m.player1Id, m.deck1Id), hidden: widget.deckOwners != null);
     }
 
     if (widget.compact) {
@@ -269,7 +281,8 @@ class _MatchScoreCardState extends ConsumerState<MatchScoreCard> {
                     Expanded(
                       child: _PlayerHeader(
                         name: p1,
-                        deck: widget.deckNames[m.deck1Id],
+                        deck: _deck(m.player1Id, m.deck1Id),
+                        hidden: widget.deckOwners != null,
                         highlight: p1Wins,
                       ),
                     ),
@@ -283,7 +296,8 @@ class _MatchScoreCardState extends ConsumerState<MatchScoreCard> {
                     Expanded(
                       child: _PlayerHeader(
                         name: p2!,
-                        deck: widget.deckNames[m.deck2Id],
+                        deck: _deck(m.player2Id, m.deck2Id),
+                        hidden: widget.deckOwners != null,
                         highlight: p2Wins,
                         alignEnd: true,
                       ),
@@ -433,10 +447,14 @@ class _PlayerHeader extends StatelessWidget {
     required this.deck,
     required this.highlight,
     this.alignEnd = false,
+    this.hidden = false,
   });
 
   final String name;
   final String? deck;
+
+  /// Mazos ocultos (torneo en juego, vista de jugador): sin "Sin mazo".
+  final bool hidden;
   final bool highlight;
   final bool alignEnd;
 
@@ -458,7 +476,7 @@ class _PlayerHeader extends StatelessWidget {
           ),
         ),
         Text(
-          deck ?? 'Sin mazo',
+          deck ?? (hidden ? '' : 'Sin mazo'),
           overflow: TextOverflow.ellipsis,
           textAlign: alignEnd ? TextAlign.end : TextAlign.start,
           style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
@@ -469,10 +487,11 @@ class _PlayerHeader extends StatelessWidget {
 }
 
 class _ByeCard extends StatelessWidget {
-  const _ByeCard({required this.name, this.deck});
+  const _ByeCard({required this.name, this.deck, this.hidden = false});
 
   final String name;
   final String? deck;
+  final bool hidden;
 
   @override
   Widget build(BuildContext context) {
@@ -486,7 +505,7 @@ class _ByeCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: _PlayerHeader(name: name, deck: deck, highlight: true)),
+          Expanded(child: _PlayerHeader(name: name, deck: deck, hidden: hidden, highlight: true)),
           Text('BYE · 2-0-0',
               style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.neon)),
         ],

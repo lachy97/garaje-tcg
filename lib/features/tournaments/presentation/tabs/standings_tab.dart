@@ -6,7 +6,9 @@ import '../../../../app/theme.dart';
 import '../../../../app/widgets/brand.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../app/widgets/neon_table.dart';
+import '../../../../core/auth/auth_providers.dart';
 import '../../../../core/db/app_database.dart';
+import '../../../../core/play/play.dart';
 import '../../application/tournament_service.dart';
 import '../../domain/tournament_rules.dart';
 import '../providers.dart';
@@ -25,7 +27,13 @@ class StandingsTab extends ConsumerWidget {
       value: registered,
       builder: (players) {
         final names = {for (final r in players) r.player.id: r.player.nickname};
-        final decks = {for (final r in players) r.player.id: r.deck?.name};
+        // Mientras se juega, los mazos de los demás solo los ven
+        // organizadores, jueces y el administrador (cada uno ve el suyo).
+        final seeAll = tournamentDecksVisible(ref, tournament, players.map((r) => r.player.id));
+        final me = ref.watch(permissionsProvider).playerId;
+        final decks = {
+          for (final r in players) r.player.id: seeAll || r.player.id == me ? r.deck?.name : null,
+        };
         return ListView(
           padding: const EdgeInsets.only(bottom: 32),
           children: [
@@ -35,6 +43,20 @@ class StandingsTab extends ConsumerWidget {
       },
     );
   }
+}
+
+/// ¿Ve esta cuenta el mazo de todos en [t]? Terminado, todos. Mientras se
+/// juega: el administrador, los organizadores y los jueces del torneo (el
+/// ayudante que lo juega, no). [entrants]: fichas inscritas.
+bool tournamentDecksVisible(WidgetRef ref, Tournament t, Iterable<String> entrants) {
+  final perms = ref.watch(permissionsProvider);
+  final judging = ref.watch(judgingProvider).value?.contains(t.id) ?? false;
+  final me = perms.playerId;
+  return perms.canSeeTournamentDecks(
+    finished: t.status == TournamentStatus.finished,
+    judging: judging,
+    enrolled: me != null && entrants.contains(me),
+  );
 }
 
 /// Resultado final con los puntos de ranking de cada jugador.

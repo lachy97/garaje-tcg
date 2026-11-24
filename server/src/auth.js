@@ -506,8 +506,8 @@ export class AuthService {
   async managed(me, id) {
     const a = await this.byId(id);
     if (me.role === 'admin') return a;
-    if (a.community_id !== me.community_id || a.role !== 'player' || a.id === me.id) {
-      throw new ApiError(403, 'Solo puedes gestionar cuentas de jugadores de tu comunidad.');
+    if (a.community_id !== me.community_id || !['player', 'helper'].includes(a.role) || a.id === me.id) {
+      throw new ApiError(403, 'Solo puedes gestionar cuentas de jugadores (o ayudantes) de tu comunidad.');
     }
     return a;
   }
@@ -524,13 +524,30 @@ export class AuthService {
     return { accounts: (r.results ?? []).map(publicAccount) };
   }
 
+  /**
+   * Cambia el rol. El administrador, cualquiera. El organizador solo pasa
+   * cuentas de su comunidad entre Jugador y Ayudante. Como mucho
+   * [R.MAX_HELPERS] ayudantes por comunidad.
+   */
   async setRole(token, id, { role }) {
-    const me = await this.requireAdmin(token);
+    const me = await this.requireManager(token);
     if (!R.ROLES.includes(role)) throw bad('Rol no válido.');
-    if (id === me.id && role !== 'admin') {
-      throw bad('No puedes quitarte el rol de administrador a ti mismo.');
+    if (me.role !== 'admin' && !['player', 'helper'].includes(role)) {
+      throw new ApiError(403, 'Solo el administrador puede dar ese rol.');
     }
-    await this.byId(id);
+    if (id === me.id && role !== me.role) {
+      throw bad('No puedes cambiar tu propio rol.');
+    }
+    const a = await this.managed(me, id);
+    if (role === 'helper' && a.role !== 'helper') {
+      const n = await this.db
+        .prepare("SELECT COUNT(*) AS n FROM accounts WHERE community_id = ? AND role = 'helper' AND id <> ?")
+        .bind(a.community_id, id)
+        .first();
+      if ((n?.n ?? 0) >= R.MAX_HELPERS) {
+        throw bad(`Ya hay ${R.MAX_HELPERS} ayudantes en la comunidad: quítale el rol a uno antes.`);
+      }
+    }
     await this.db
       .prepare('UPDATE accounts SET role = ?, updated_at = ? WHERE id = ?')
       .bind(role, this.iso(), id)

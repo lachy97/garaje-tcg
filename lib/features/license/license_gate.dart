@@ -93,7 +93,7 @@ class _LicenseGateState extends ConsumerState<LicenseGate> with WidgetsBindingOb
         // (la licencia da las estadísticas de mazos y llevar torneos).
         if (session.isLoading && !session.hasValue) return const _Splash();
         final role = session.value?.account.role;
-        if (role == AppRole.player || role == AppRole.judge) return widget.child;
+        if (role == AppRole.player || role == AppRole.judge || role == AppRole.helper) return widget.child;
         // Navigator propio para poder abrir diálogos y el modo administrador.
         return Navigator(
           onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => const LockScreen()),

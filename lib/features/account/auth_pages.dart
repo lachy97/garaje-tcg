@@ -729,7 +729,7 @@ class RoleChip extends StatelessWidget {
     final color = switch (role) {
       AppRole.admin => AppColors.draw,
       AppRole.organizer => AppColors.neon,
-      AppRole.judge => AppColors.leaf,
+      AppRole.judge || AppRole.helper => AppColors.leaf,
       AppRole.player => AppColors.textSecondary,
     };
     return Container(

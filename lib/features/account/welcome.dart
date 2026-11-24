@@ -24,7 +24,7 @@ class _WelcomeGateState extends ConsumerState<WelcomeGate> {
   Future<void> _maybeShow(Account account) async {
     if (_checkedFor == account.id) return;
     _checkedFor = account.id;
-    if (account.role != AppRole.player && account.role != AppRole.judge) return;
+    if (account.role != AppRole.player && account.role != AppRole.judge && account.role != AppRole.helper) return;
     final prefs = await SharedPreferences.getInstance();
     final key = 'welcome.seen.${account.id}';
     if (prefs.getBool(key) ?? false) return;

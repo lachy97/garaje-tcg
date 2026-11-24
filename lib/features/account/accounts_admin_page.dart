@@ -124,7 +124,7 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text('@${a.username}', style: const TextStyle(fontWeight: FontWeight.w800)),
             ),
-            if (ref.read(permissionsProvider).canChangeRoles)
+            if (ref.read(permissionsProvider).rolesToGive.isNotEmpty)
               ListTile(
                 leading: const Icon(Icons.badge_outlined),
                 title: const Text('Cambiar rol'),
@@ -267,7 +267,7 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
           builder: (ctx) => SimpleDialog(
             title: const Text('Rol'),
             children: [
-              for (final r in AppRole.values)
+              for (final r in ref.read(permissionsProvider).rolesToGive)
                 SimpleDialogOption(
                   onPressed: () => Navigator.pop(ctx, r),
                   child: Row(
@@ -275,7 +275,17 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
                       Icon(r == a.role ? Icons.radio_button_checked : Icons.radio_button_off,
                           size: 18, color: AppColors.neon),
                       const SizedBox(width: 10),
-                      Text(r.label),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(r.label),
+                            if (r == AppRole.helper)
+                              Text('Juez de todos los torneos en juego y puede jugarlos (máx. 2)',
+                                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),

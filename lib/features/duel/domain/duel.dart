@@ -174,6 +174,45 @@ class DuelMatch {
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
 
+  // ───────────── Volver a un momento del registro ─────────────
+
+  /// Líneas que se deshicieron y se pueden recuperar con rehacer (de la más
+  /// próxima a la más lejana). Se pierden con cualquier operación nueva.
+  List<DuelLogEntry> get future => [
+    for (final s in _redo.reversed) ...?s.removed,
+  ];
+
+  /// Primera línea del registro a la que se puede volver: la del último
+  /// cambio de LP (o fin de duelo) anterior a lo que se puede deshacer.
+  int get _historyStart {
+    final limit = _undo.isEmpty ? log.length : _undo.first.logLength;
+    for (var i = limit - 1; i >= 0; i--) {
+      if (log[i].kind == 'lp' || log[i].kind == 'game') return i;
+    }
+    return 0;
+  }
+
+  /// Se puede volver al momento de la línea [index] de [log] + [future]
+  /// (del duelo actual y dentro de lo que se puede deshacer).
+  bool canGoTo(int index) => index >= _historyStart && index < log.length + future.length;
+
+  /// Vuelve al estado del duelo justo después de la línea [index] (de
+  /// [log] + [future]): deshace los cambios posteriores o rehace hasta ella.
+  /// Con rehacer se vuelve a como estaba; cualquier operación nueva borra lo
+  /// deshecho.
+  void goTo(int index) {
+    if (!canGoTo(index)) return;
+    if (index < log.length) {
+      while (_undo.isNotEmpty && _undo.last.logLength > index) {
+        undo();
+      }
+    } else {
+      while (_redo.isNotEmpty && log.length <= index) {
+        redo();
+      }
+    }
+  }
+
   // ───────────── LP ─────────────
 
   void _snapshot() {
@@ -229,8 +268,11 @@ class DuelMatch {
   }
 
   /// Anota en el registro (moneda, dado…), sin cambiar los LP.
-  void note(String text, {String kind = 'note', int? player, DateTime? now}) =>
-      log.add(DuelLogEntry(at: now ?? DateTime.now(), game: game, player: player, text: text, kind: kind));
+  /// Como cualquier operación, borra lo deshecho (ya no se puede rehacer).
+  void note(String text, {String kind = 'note', int? player, DateTime? now}) {
+    _redo.clear();
+    log.add(DuelLogEntry(at: now ?? DateTime.now(), game: game, player: player, text: text, kind: kind));
+  }
 
   // ───────────── Reloj de ajedrez ─────────────
 

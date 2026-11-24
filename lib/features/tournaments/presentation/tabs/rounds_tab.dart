@@ -18,6 +18,7 @@ import 'match_score_card.dart';
 import 'pairing_editor.dart';
 import 'play_alerts.dart';
 import 'round_timer.dart';
+import 'standings_tab.dart' show tournamentDecksVisible;
 import 'sync_freshness.dart';
 
 /// Rondas: configuración (rondas Swiss / Top Cut), pairings, reporte de
@@ -61,6 +62,11 @@ class _RoundsTabState extends ConsumerState<RoundsTab> {
         builder: (players) {
           final names = {for (final r in players) r.player.id: r.player.nickname};
           final deckNames = {for (final d in decks) d.id: d.name};
+          // Mientras se juega, un jugador solo ve su propio mazo.
+          final me = ref.watch(permissionsProvider).playerId;
+          final deckOwners = tournamentDecksVisible(ref, t, players.map((r) => r.player.id))
+              ? null
+              : {?me};
           final selected = roundList.isEmpty
               ? null
               : roundList.firstWhere((r) => r.id == _selectedRoundId,
@@ -133,6 +139,7 @@ class _RoundsTabState extends ConsumerState<RoundsTab> {
                             t.status != TournamentStatus.finished,
                         names: names,
                         deckNames: deckNames,
+                        deckOwners: deckOwners,
                         readOnly: widget.readOnly,
                         staff: widget.staff,
                         onlyPending: _onlyPending,
@@ -333,10 +340,14 @@ class _MatchesSliver extends ConsumerStatefulWidget {
     required this.onOnlyPending,
     this.readOnly = false,
     this.staff = false,
+    this.deckOwners,
   });
 
   final Tournament tournament;
   final Round round;
+
+  /// Ver [MatchScoreCard.deckOwners].
+  final Set<String>? deckOwners;
   final bool readOnly;
   final bool staff;
 
@@ -513,6 +524,7 @@ class _MatchesSliverState extends ConsumerState<_MatchesSliver> {
               phase: round.phase,
               names: names,
               deckNames: deckNames,
+              deckOwners: widget.deckOwners,
               editable: editable && !m.isBye,
               canClear: isCurrent,
               // Con resultado (o solo consulta): una línea; se abre al tocarla.
