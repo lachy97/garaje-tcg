@@ -39,8 +39,6 @@ class DuelPage extends ConsumerStatefulWidget {
 class _DuelPageState extends ConsumerState<DuelPage> {
   Timer? _tick;
 
-  /// Giro de cada lado, en cuartos de vuelta (cada toque, 90° más).
-  final List<int> _turns = [0, 0];
 
   @override
   void initState() {
@@ -82,7 +80,7 @@ class _DuelPageState extends ConsumerState<DuelPage> {
 
   /// Cuartos de vuelta con los que se ve el lado [p]: el de arriba, girado
   /// para el rival, más lo que haya girado cada uno con su botón.
-  int _quarterTurns(int p) => (p == 1 ? 2 : 0) + _turns[p];
+  int _quarterTurns(int p) => (p == 1 ? 2 : 0) + ref.read(duelTurnsProvider)[p];
 
   /// Diálogo orientado hacia el jugador [p] (como se ve su lado).
   Future<T?> _dialog<T>(int p, WidgetBuilder builder) => showDialog<T>(
@@ -136,39 +134,79 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     required String kind,
   }) {
     var logged = false;
+    // Con el lado girado de lado (90° o 270°) el diálogo queda apaisado: la
+    // moneda o el dado a la izquierda y el resultado a la derecha.
+    final wide = _quarterTurns(p).isOdd;
     return _dialog<void>(
       p,
       (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Row(
+        builder: (ctx, setLocal) {
+          // La animación se encoge para caber en el diálogo y nunca se sale
+          // de su recuadro.
+          final stage = Flexible(
+            child: ClipRect(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: builder(() {
+                  if (logged) return;
+                  logged = true;
+                  _act((m) => m.note(log, kind: kind));
+                  setLocal(() {});
+                }),
+              ),
+            ),
+          );
+          final shown = AnimatedOpacity(
+            opacity: logged ? 1 : 0,
+            duration: const Duration(milliseconds: 250),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                result,
+                style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: _pal.neon),
+              ),
+            ),
+          );
+          final done = TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Listo'));
+          final head = Row(
+            mainAxisSize: MainAxisSize.min,
             children: [
               Icon(icon, color: _pal.neon),
               const SizedBox(width: 8),
-              Text(title),
+              Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              builder(() {
-                if (logged) return;
-                logged = true;
-                _act((m) => m.note(log, kind: kind));
-                setLocal(() {});
-              }),
-              const SizedBox(height: 8),
-              AnimatedOpacity(
-                opacity: logged ? 1 : 0,
-                duration: const Duration(milliseconds: 250),
-                child: Text(
-                  result,
-                  style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: _pal.neon),
-                ),
-              ),
-            ],
-          ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Listo'))],
-        ),
+          );
+          return Dialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+              child: wide
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        stage,
+                        const SizedBox(width: 12),
+                        Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [head, const SizedBox(height: 12), shown, const SizedBox(height: 8), done],
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Align(alignment: Alignment.centerLeft, child: head),
+                        const SizedBox(height: 8),
+                        stage,
+                        const SizedBox(height: 8),
+                        shown,
+                        Align(alignment: Alignment.centerRight, child: done),
+                      ],
+                    ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -288,13 +326,15 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     onCoin: () => _coin(p),
     onDice: () => _dice(p),
     onMenu: () => _menu(p),
-    onRotate: () => setState(() => _turns[p] = (_turns[p] + 1) % 4),
+    // El giro de cada lado se recuerda en el teléfono (como el tema).
+    onRotate: () => ref.read(duelTurnsProvider.notifier).rotate(p),
   );
 
   @override
   Widget build(BuildContext context) {
     final m = ref.watch(duelProvider);
     _pal = ref.watch(duelThemeProvider).palette;
+    ref.watch(duelTurnsProvider);
     // (Otra partida en memoria: se ve la carga hasta abrir la de esta mesa.)
     if (m == null || m.matchId != widget.setup?.matchId) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -395,8 +435,8 @@ class _HalfState extends State<_Half> {
   /// Se añaden los dos ceros a lo escrito (se quitan con el primer borrar).
   bool _zeros = true;
 
-  /// Botones rápidos en modo sumar (por defecto restan). Vuelve a restar
-  /// después de cada suma.
+  /// Botones rápidos en modo sumar (por defecto restan). Sigue sumando hasta
+  /// que se vuelva a tocar el botón − / +.
   bool _add = false;
 
   /// Último cambio (−1800 / +500), visible unos segundos.
@@ -581,7 +621,6 @@ class _HalfState extends State<_Half> {
     // lo contrario.
     Widget amount(int n) => quick('${_add ? '+' : '−'}$n', () {
       widget.onAct((m) => m.damage(p, -sign * n));
-      if (_add) setState(() => _add = false);
     }, onLong: () => widget.onAct((m) => m.damage(p, sign * n)));
     Widget square(Widget child, VoidCallback onTap, {Color? color}) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),

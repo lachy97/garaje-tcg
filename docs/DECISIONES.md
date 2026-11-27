@@ -622,3 +622,61 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - El organizador también puede gestionar las cuentas de los ayudantes (confirmar, ficha, código y borrar).
 - **Calculadora**: volver a un momento del registro y "Ir adelante", botones ±800 en lugar de ±50, y tocar los LP abre el teclado (ver `docs/CALCULADORA_VIDA.md` §4d).
 - La app pasa a 0.3.2 (4).
+
+## Calculadora: giro recordado, modo sumar y diálogos girados (26/11)
+- El giro de cada lado se guarda en el teléfono, como el tema.
+- El botón − / + deja los botones rápidos sumando hasta que se vuelve a tocar.
+- Con un lado girado 90° o 270°, el diálogo de la moneda y del dado se pone apaisado y la animación ya no se sale del recuadro. Ver `docs/CALCULADORA_VIDA.md` §4e.
+- Sin cambios en el servidor. Se sube junto con la siguiente tanda (tablas); la app sigue en 0.3.2 (4).
+
+## Ranking de jugadores con puntuación (26/11) — sin cambios en el servidor ni en la base
+- **Antes**: ordenado por puntos → mejor posición → winrate → menos torneos.
+- **Ahora**: cada temporada desde T4 2026 y el ranking global se ordenan por una **puntuación de 0 a 100**, con 2 decimales:
+  - **Fórmula**: `RANKING = P × 0,50 + M × 0,15 + WR_ajustado × 0,20 + TC_ajustado × 0,15`.
+  - **P (puntos acumulados)**: PT ÷ PT del que más tiene en esa clasificación × 100.
+    - PT = suma de `season_results.points`, con la escala de siempre (`points_scale_entries`, también Top 4 y Top 32; no se cambia).
+    - Si nadie tiene puntos, 0.
+  - **M (mejor posición)**: 1º 100 · 2º 80 · 3º 65 · 4º 50 · Top 8 35 · Top 16 20 · Top 32 10 · sin Top Cut 0.
+    - Solo cuenta si el puesto entró al Top Cut de ese torneo (`position ≤ top_cut_size`): el 6º de un Top 4 vale 0.
+  - **WR ajustado**: WR = (V + 0,5 × E) ÷ PJ × 100; confianza = MIN(1, √((PJ/30) × (torneos/5))); WR_aj = 50 + (WR − 50) × confianza.
+    - Sin partidas, 50.
+    - Partidas desde `matches`, cada una una vez: sin BYE, doble derrota = derrota, ID = empate.
+  - **TC ajustado**: conversión = Top Cuts ÷ torneos con Top Cut × 100. Por torneo, Base_j = plazas ÷ inscritos × 100; Base_TC = media de los Base_j.
+    - Confianza = MIN(1, torneos con Top Cut / 5); TC_aj = Base_TC + (conversión − Base_TC) × confianza.
+    - Sin torneos con Top Cut, 0.
+  - **Desempates**: puntos → campeonatos (1º) → WR ajustado → conversión ajustada → nombre.
+- **Decisiones de Lachy**:
+  - **Torneos sin Top Cut** (menos de 6 jugadores) cuentan para el winrate y los torneos, pero no para la conversión.
+  - En un Top 32, el puesto 17–32 vale 10 en la mejor posición.
+  - **T1–T3 2026** (importadas del Excel, sin torneos) se quedan como estaban: ranking oficial por puntos y sin puntuación.
+  - **Global**: puntuación con todo. Las importadas suman puntos, PJ/V/D/E, torneos y mejor resultado ("Top 8" → 35), pero no la conversión. Campeonatos de las importadas: 1 si su mejor puesto fue 1º.
+- **Participación válida**: fila en `season_results` de un torneo terminado y no borrado, con una inscripción no borrada. Inscritos = `tournament_players` no borrados del torneo. Top Cut = el tamaño guardado (el real, si se redujo por drops).
+- **Se recalcula solo** al terminar, corregir o borrar un torneo o una partida: el ranking escucha esas tablas, como antes. No se guarda nada calculado.
+- **Temporada cerrada**: la foto (`ranking_snapshots.statsJson`, `v: 2`) guarda los datos de la puntuación (campeonatos, mejor resultado, Top Cuts, torneos con Top Cut, suma de Base_j) y el orden de ese momento. Una foto de antes de este cambio se recalcula con sus torneos.
+- **Pantalla** (Datos → Ranking):
+  - Columnas: #, jugador con avatar, Punt., Pts, Mejor, PJ, V, D, E, WR%, WR aj., Torn., Tops, Conv. y Mazo.
+  - Tu puesto dice tu puntuación y lo que te falta para el de arriba o para el Top 8.
+  - **Tocar un jugador** abre su desglose: los 4 componentes con su peso y lo que aporta cada uno, la cuenta completa, campeonatos, Top Cuts, una gráfica de cómo evolucionan su WR y su conversión ajustados, y la tabla torneo a torneo (puesto, puntos, V-D-E, WR aj. y Conv. aj. acumulados). Desde ahí se abre su ficha.
+  - La imagen para compartir lleva Punt., Pts, Mejor, PJ, WR%, WR aj., Torn, Tops y Conv.
+- **Código**:
+  - `features/ranking/domain/ranking_score.dart`: fórmulas, `RankingEntry`, `RankingComponents`.
+  - `ranking_row.dart`: componentes, orden, `RankingAcc`.
+  - `RankingDao.rankingEntries`.
+  - `presentation/ranking_detail.dart`.
+  - Pruebas en `test/ranking_score_test.dart`: los 14 escenarios del encargo y los ejemplos 60,3 / 75 / 70, con una base SQLite real para corregir y borrar resultados, el cambio de temporada y el cierre.
+
+## Tier list y mazos con la puntuación del ranking (26/11)
+- La tier list y la tabla de mazos usan las **mismas fórmulas que el ranking de jugadores** (`ranking_score.dart`), aplicadas a las inscripciones con cada mazo:
+  - **P**: puntos de ranking ganados por sus pilotos con el mazo (`season_results.points`) ÷ los del mejor mazo × 100 (decisión de Lachy).
+  - **M**: su mejor resultado en un Top Cut (1º 100 … Top 32 10; fuera del Top Cut o en torneos sin Top Cut, 0).
+  - **WR ajustado**: partidas **sin espejos** (empate = media victoria); confianza = MIN(1, √((PJ/30) × (inscripciones/5))). Sin partidas, 50.
+  - **TC ajustado**: Top Cuts ÷ inscripciones en torneos con Top Cut, frente a la media de plazas ÷ inscritos de esos torneos; confianza = MIN(1, inscripciones con Top Cut / 5).
+  - **Puntuación** = P × 0,50 + M × 0,15 + WR_aj × 0,20 + TC_aj × 0,15.
+- **Presencia** (% de inscripciones con el mazo): se sigue mostrando y es el último desempate. No entra en la fórmula (decisión de Lachy).
+- **Orden**: puntuación (2 decimales) → puntos → títulos → WR ajustado → conversión ajustada → presencia → nombre.
+- **Tier** relativo a la mejor puntuación: S ≥ 80 % · A ≥ 60 % · B ≥ 40 % · C el resto. **Rogue/Local** = ningún Top Cut en la temporada.
+- **Tabla de mazos**: #, Tier, Mazo, Punt., Pts, Pres., Uso, Jug., PJ, V, D, E (sin espejos), WR%, WR aj., Tops, Conv., Tít. y Mejor.
+- **Ficha del mazo**: puntuación, puntos, presencia y conversión arriba; partidas sin espejos (y cuántos espejos). Debajo, el mismo desglose de los 4 componentes que el ranking (`ScoreBreakdown`). En Torneos, cada piloto muestra los puntos de ranking que ganó con el mazo.
+- El **Power** antiguo (8/6/4/2/1) ya no ordena nada. Se sigue calculando solo para no romper datos guardados.
+- **Temporada cerrada**: la foto de mazos (`deck_snapshots`, `v: 2`) guarda los datos de la puntuación. Una foto anterior se recalcula con sus torneos.
+- Pruebas en `test/deck_stats_test.dart`: componentes, espejos, torneos sin Top Cut, doble derrota, umbrales de tier y empates.

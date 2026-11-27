@@ -12,6 +12,8 @@ import '../../../core/db/database_provider.dart';
 import '../../../core/utils/season_utils.dart';
 import '../data/historic_seasons.dart';
 import '../domain/ranking_row.dart';
+import '../domain/ranking_score.dart';
+import 'ranking_detail.dart';
 import 'ranking_export.dart';
 import 'ranking_table.dart';
 
@@ -139,17 +141,30 @@ class _RankingViewState extends ConsumerState<RankingView> {
                         padding: EdgeInsets.all(24),
                         child: EmptyState(icon: Icons.search_off, title: 'Nadie coincide'),
                       )
-                    : RankingTable(rows: shown, meId: ref.watch(permissionsProvider).playerId);
+                    : RankingTable(
+                        rows: shown,
+                        meId: ref.watch(permissionsProvider).playerId,
+                        // Con la puntuación nueva: su desglose; si no (ranking
+                        // importado), su ficha.
+                        onTap: list.first.score == null
+                            ? null
+                            : (r) => showRankingDetail(context, r, seasonId: season?.id, total: list.length),
+                      );
               }),
               Padding(
                 padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(
-                  'En verde, los 8 primeros (más claro, mejor puesto); en amarillo, tú. '
-                  'Mazo = el último que jugó; el filtro de mazo incluye a todos los que lo '
-                  'jugaron en algún torneo de la temporada. '
-                  'Desempates: puntos → mejor posición → winrate → menos torneos. '
-                  'PJ = partidas jugadas (sin BYE). Desliza la tabla para ver todas '
-                  'las columnas.',
+                  list.first.score == null
+                      ? 'Ranking final oficial (por puntos). En verde, los 8 primeros; en amarillo, tú. '
+                          'Mazo = el último que jugó. Desempates: puntos → mejor posición → winrate → '
+                          'menos torneos. PJ = partidas jugadas (sin BYE).'
+                      : 'Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + conversión a '
+                          'Top Cut ajustada 15 % (cada uno de 0 a 100). El winrate (empate = media victoria) '
+                          'y la conversión se acercan a lo normal con pocas partidas o torneos. '
+                          'Toca un jugador para ver su desglose. '
+                          'Desempates: puntos → campeonatos → winrate ajustado → conversión ajustada. '
+                          'Tops = Top Cuts; Conv. = Top Cuts ÷ torneos con Top Cut. En amarillo, tú. '
+                          'Desliza la tabla para ver todas las columnas.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ),
@@ -179,8 +194,9 @@ class _GlobalInfo extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Text(
-        'Ranking global: suma los puntos, partidas y torneos de todas las temporadas. '
-        'Mejor posición = la mejor de todas.',
+        'Ranking global: puntuación con los puntos, partidas y torneos de todas las temporadas '
+        '(mejor posición = la mejor de todas). Las temporadas importadas (T1–T3 2026) no tienen '
+        'torneos: no cuentan para la conversión a Top Cut.',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
       ),
@@ -256,25 +272,28 @@ class _MyPlace extends ConsumerWidget {
     if (pid == null) return const SizedBox.shrink();
     final i = rows.indexWhere((r) => r.playerId == pid);
     final String text;
-    if (i < 0 || rows[i].points == 0) {
-      final eighth = rows.length >= 8 ? rows[7].points : 0;
-      text = eighth > 0
-          ? 'Aún no tienes puntos esta temporada: el 8º tiene $eighth. Entra al Top de un torneo para sumar.'
+    if (i >= 0 && rows[i].score != null) {
+      // Con la puntuación nueva: puesto, puntuación y lo que le falta.
+      final me = rows[i];
+      final place = me.rank > 0 ? me.rank : i + 1;
+      final mine = me.score!.total;
+      String gap(RankingRow other) => fmt2(RankingScore.round2(other.score!.total) - RankingScore.round2(mine));
+      if (place == 1) {
+        text = 'Vas 1º con ${fmt2(mine)} de puntuación (${me.points} pts). ¡A defenderlo!';
+      } else if (place <= 8) {
+        text = 'Vas $placeº con ${fmt2(mine)} (${me.points} pts): te faltan ${gap(rows[i - 1])} para alcanzar a '
+            '${rows[i - 1].nickname}.';
+      } else {
+        text = 'Vas $placeº con ${fmt2(mine)} (${me.points} pts): te faltan ${gap(rows[7])} para el Top 8.';
+      }
+    } else if (i < 0 || rows[i].points == 0) {
+      text = i < 0
+          ? 'Aún no has jugado torneos terminados esta temporada.'
           : 'Aún no tienes puntos esta temporada: entra al Top de un torneo para sumar.';
     } else {
       final me = rows[i];
       final place = me.rank > 0 ? me.rank : i + 1;
-      if (place == 1) {
-        text = 'Vas 1º con ${me.points} pts. ¡A defenderlo!';
-      } else if (place <= 8) {
-        final up = rows[i - 1];
-        final gap = up.points - me.points;
-        text = 'Vas $placeº con ${me.points} pts${gap > 0 ? ': te faltan $gap para alcanzar a ${up.nickname}' : ', empatado con ${up.nickname}'}.';
-      } else {
-        final eighth = rows.length >= 8 ? rows[7].points : 0;
-        final gap = eighth - me.points;
-        text = 'Vas $placeº con ${me.points} pts${gap > 0 ? ': te faltan $gap para el Top 8' : ': empatado con el 8º'}.';
-      }
+      text = 'Quedaste $placeº con ${me.points} pts.';
     }
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),

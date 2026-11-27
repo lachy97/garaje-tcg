@@ -133,6 +133,11 @@ Estudio de noviembre de 2026. Se revisaron las apps de LP de Yu-Gi-Oh! más usad
 - **Botones rápidos**: ±100, ±500, **±800** y ±1000 (antes ±50).
 - **Tocar los LP** abre el teclado.
 
+## 4e. Correcciones del 26/11
+- **El giro de cada lado se recuerda** en el teléfono, como el tema (`duel.turns`, `DuelTurnsController`).
+- **Modo sumar fijo**: el botón − / + cambia los botones rápidos a sumar y se quedan sumando hasta que se vuelve a tocar (antes volvían a restar tras cada suma).
+- **Moneda y dado con el lado girado de lado**: el diálogo se pone apaisado (la animación a la izquierda; el resultado y "Listo" a la derecha). La animación se encoge para caber y no se sale de su recuadro, en cualquier giro.
+
 ## 5. Fases
 1. **MVP (lo del torneo)**: pantalla espejada, teclado + botones rápidos + ½, aviso del cambio, deshacer y rehacer, registro, estado que no se pierde, moneda y dado, pantalla encendida, partida Bo3 y "Reportar" desde Mi mesa con el tiempo de la ronda.
 2. **Mejoras**: VS de batalla, notas en el registro, deslizar para ±100, sonidos, animación configurable, turnos extra al acabar el tiempo y compartir el registro (texto).

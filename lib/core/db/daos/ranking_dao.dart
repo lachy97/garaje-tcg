@@ -7,6 +7,7 @@ import '../../../features/decks/domain/deck_profile.dart';
 import '../../../features/decks/domain/deck_stats.dart';
 import '../../../features/ranking/domain/points_scale.dart';
 import '../../../features/ranking/domain/ranking_row.dart';
+import '../../../features/ranking/domain/ranking_score.dart';
 import '../app_database.dart';
 import '../tables.dart';
 
@@ -95,8 +96,16 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
           ..where((s) => s.id.equals(seasonId)))
         .getSingleOrNull();
     if (season != null && season.status == SeasonStatus.closed) {
-      final frozen = await _snapshotRanking(seasonId);
-      if (frozen != null) return frozen;
+      final snap = await _snapshotRanking(seasonId);
+      if (snap != null) {
+        final (frozen, scored) = snap;
+        // Importada (T1–T3 2026): el orden oficial por puntos, sin puntuación.
+        if (frozen.first.imported) return frozen;
+        // Cerrada con la puntuación nueva: el orden y los datos de la foto.
+        if (scored) return RankingRow.scoreOnly(frozen);
+      }
+      // Sin foto, o foto anterior a la puntuación nueva: se calcula con sus
+      // torneos (siguen en la base, bloqueados).
     }
     return liveSeasonRanking(seasonId);
   }
@@ -122,104 +131,125 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
     final names = {
       for (final p in await (select(db.players)..where((p) => p.deletedAt.isNull())).get()) p.id: p.nickname,
     };
-    final acc = <String, _GlobalAcc>{};
+    // Cada temporada aporta su fila (las importadas, sin conversión a Top
+    // Cut); la puntuación se calcula sobre la suma.
+    final acc = <String, RankingAcc>{};
     for (final s in seasons) {
       for (final r in await seasonRanking(s.id)) {
-        final a = acc.putIfAbsent(r.playerId, () => _GlobalAcc(r.nickname));
-        a.add(r);
+        acc.putIfAbsent(r.playerId, () => RankingAcc(r.playerId, names[r.playerId] ?? r.nickname)).addRow(r);
       }
     }
-    return RankingRow.sortAndRank([
-      for (final MapEntry(key: id, value: a) in acc.entries)
-        RankingRow(
-          playerId: id,
-          nickname: names[id] ?? a.nickname,
-          points: a.points,
-          tournaments: a.tournaments,
-          bestPosition: a.best,
-          bestLabel: a.bestLabel,
-          wins: a.wins,
-          losses: a.losses,
-          draws: a.draws,
-          games: a.games,
-          lastDeck: a.lastDeck,
-        ),
-    ]);
+    return RankingRow.scoreAndRank([for (final a in acc.values) a.toRow()]);
   }
 
-  /// Ranking calculado con los torneos actuales (sin mirar la foto).
+  /// Ranking calculado con los torneos actuales (sin mirar la foto):
+  /// participaciones de [rankingEntries] sumadas por jugador y puntuadas.
   Future<List<RankingRow>> liveSeasonRanking(String seasonId) async {
-    final sid = Variable.withString(seasonId);
-    const finished = "t.season_id = ? AND t.deleted_at IS NULL AND t.status = 'finished'";
+    final entries = await rankingEntries(seasonId: seasonId);
+    final acc = <String, RankingAcc>{};
+    for (final e in entries) {
+      acc.putIfAbsent(e.playerId, () => RankingAcc(e.playerId, e.nickname)).addEntry(e);
+    }
 
-    // 1) Puntos, torneos y mejor posición
-    final base = await customSelect(
-      'SELECT p.id AS id, p.nickname AS nickname, SUM(sr.points) AS pts, '
-      'COUNT(*) AS t, MIN(sr.position) AS best '
-      'FROM season_results sr JOIN players p ON p.id = sr.player_id '
-      'JOIN tournaments t ON t.id = sr.tournament_id '
-      'WHERE $finished AND sr.deleted_at IS NULL '
-      'GROUP BY p.id, p.nickname',
-      variables: [sid],
-    ).get();
-
-    // 2) Partidas (sin BYE) de esos torneos
-    final matches = await customSelect(
-      'SELECT m.player1_id AS p1, m.player2_id AS p2, m.result AS r '
-      'FROM matches m JOIN tournaments t ON t.id = m.tournament_id '
-      "WHERE $finished AND m.deleted_at IS NULL AND m.is_bye = 0 AND m.result != 'pending'",
-      variables: [sid],
-    ).get();
-
-    // 3) Último mazo usado (torneo más reciente)
+    // Último mazo usado (torneo más reciente).
     final decks = await customSelect(
       'SELECT tp.player_id AS pid, d.name AS deck '
       'FROM tournament_players tp JOIN tournaments t ON t.id = tp.tournament_id '
       'LEFT JOIN decks d ON d.id = tp.deck_id '
-      'WHERE $finished AND tp.deleted_at IS NULL '
+      "WHERE t.season_id = ? AND t.deleted_at IS NULL AND t.status = 'finished' AND tp.deleted_at IS NULL "
       'ORDER BY t.date ASC, t.created_at ASC',
-      variables: [sid],
+      variables: [Variable.withString(seasonId)],
     ).get();
+    for (final row in decks) {
+      final a = acc[row.read<String>('pid')];
+      if (a != null) a.lastDeck = row.read<String?>('deck');
+    }
+    return RankingRow.scoreAndRank([for (final a in acc.values) a.toRow()]);
+  }
 
-    final w = <String, int>{}, l = <String, int>{}, d = <String, int>{};
-    void add(Map<String, int> m, String id) => m[id] = (m[id] ?? 0) + 1;
-    for (final row in matches) {
-      final p1 = row.read<String>('p1');
-      final p2 = row.read<String?>('p2');
+  /// Participaciones en torneos terminados (una por torneo y jugador), con
+  /// sus partidas de ese torneo. [seasonId] null = todas las temporadas de
+  /// [game]; [playerId] = solo ese jugador. Ordenadas por fecha.
+  ///
+  /// - Solo cuentan las inscripciones válidas (no borradas) con su fila de
+  ///   puntos en `season_results`.
+  /// - Participantes = inscritos del torneo; Top Cut = su tamaño guardado
+  ///   (el real, si se redujo por drops).
+  /// - Partidas sin BYE; la doble derrota es derrota para los dos y el ID,
+  ///   empate. Cada partida se cuenta una sola vez por jugador.
+  Future<List<RankingEntry>> rankingEntries({String? seasonId, String? playerId, String game = kDefaultGame}) async {
+    final filter = StringBuffer("t.deleted_at IS NULL AND t.status = 'finished' AND t.game = ?");
+    final vars = <Variable<Object>>[Variable.withString(game)];
+    if (seasonId != null) {
+      filter.write(' AND t.season_id = ?');
+      vars.add(Variable.withString(seasonId));
+    }
+    final rows = await customSelect(
+      'SELECT sr.player_id AS pid, p.nickname AS nick, t.id AS tid, t.name AS tname, t.date AS tdate, '
+      't.created_at AS tcreated, t.top_cut_size AS cut, sr.position AS pos, sr.points AS pts, '
+      '(SELECT COUNT(*) FROM tournament_players x WHERE x.tournament_id = t.id AND x.deleted_at IS NULL) AS n '
+      'FROM season_results sr JOIN players p ON p.id = sr.player_id '
+      'JOIN tournaments t ON t.id = sr.tournament_id '
+      'WHERE $filter AND sr.deleted_at IS NULL '
+      '${playerId == null ? '' : 'AND sr.player_id = ? '}'
+      'AND EXISTS (SELECT 1 FROM tournament_players tp WHERE tp.tournament_id = t.id '
+      'AND tp.player_id = sr.player_id AND tp.deleted_at IS NULL) '
+      'ORDER BY t.date ASC, t.created_at ASC',
+      variables: [...vars, if (playerId != null) Variable.withString(playerId)],
+    ).get();
+    if (rows.isEmpty) return const [];
+
+    // V/D/E de cada jugador en cada torneo.
+    final matches = await customSelect(
+      'SELECT m.tournament_id AS tid, m.player1_id AS p1, m.player2_id AS p2, m.result AS r '
+      'FROM matches m JOIN tournaments t ON t.id = m.tournament_id '
+      "WHERE $filter AND m.deleted_at IS NULL AND m.is_bye = 0 AND m.result != 'pending'",
+      variables: vars,
+    ).get();
+    final tally = <String, List<int>>{}; // "torneo|jugador" → [V, D, E]
+    void add(String tid, String pid, int i) => (tally['$tid|$pid'] ??= [0, 0, 0])[i]++;
+    for (final m in matches) {
+      final tid = m.read<String>('tid');
+      final p1 = m.read<String>('p1');
+      final p2 = m.read<String?>('p2');
       if (p2 == null) continue;
-      switch (row.read<String>('r')) {
+      switch (m.read<String>('r')) {
         case 'p1Win':
-          add(w, p1);
-          add(l, p2);
+          add(tid, p1, 0);
+          add(tid, p2, 1);
         case 'p2Win':
-          add(w, p2);
-          add(l, p1);
+          add(tid, p2, 0);
+          add(tid, p1, 1);
         case 'draw':
-          add(d, p1);
-          add(d, p2);
+          add(tid, p1, 2);
+          add(tid, p2, 2);
         case 'doubleLoss':
-          add(l, p1);
-          add(l, p2);
+          add(tid, p1, 1);
+          add(tid, p2, 1);
       }
     }
-    final lastDeck = <String, String?>{
-      for (final row in decks) row.read<String>('pid'): row.read<String?>('deck'),
-    };
-
-    return RankingRow.sortAndRank([
-      for (final row in base)
-        RankingRow(
-          playerId: row.read<String>('id'),
-          nickname: row.read<String>('nickname'),
-          points: row.read<int>('pts'),
-          tournaments: row.read<int>('t'),
-          bestPosition: row.read<int>('best'),
-          wins: w[row.read<String>('id')] ?? 0,
-          losses: l[row.read<String>('id')] ?? 0,
-          draws: d[row.read<String>('id')] ?? 0,
-          lastDeck: lastDeck[row.read<String>('id')],
-        ),
-    ]);
+    return [
+      for (final r in rows)
+        () {
+          final tid = r.read<String>('tid');
+          final pid = r.read<String>('pid');
+          final t = tally['$tid|$pid'] ?? const [0, 0, 0];
+          return RankingEntry(
+            playerId: pid,
+            nickname: r.read<String>('nick'),
+            tournamentId: tid,
+            tournamentName: r.read<String>('tname'),
+            date: r.read<DateTime>('tdate'),
+            position: r.read<int>('pos'),
+            points: r.read<int>('pts'),
+            topCutSize: r.read<int>('cut'),
+            participants: r.read<int>('n'),
+            wins: t[0],
+            losses: t[1],
+            draws: t[2],
+          );
+        }(),
+    ];
   }
 
   /// Puntos obtenidos en un torneo (para la pantalla de resultado final).
@@ -258,6 +288,8 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
         .getSingleOrNull();
     if (season != null && season.status == SeasonStatus.closed) {
       final frozen = await _snapshotDecks(seasonId);
+      // Foto con la puntuación nueva; si es anterior, se calcula con sus
+      // torneos (siguen en la base, bloqueados).
       if (frozen != null) return frozen;
     }
     return liveSeasonDecks(seasonId);
@@ -269,12 +301,17 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
     const finished =
         "(t.season_id = ?1 OR ?1 = '*') AND t.deleted_at IS NULL AND t.status = 'finished'";
 
+    // Cada inscripción con su mazo, los puntos de ranking que ganó y los
+    // inscritos del torneo (para la conversión esperada).
     final entries = await customSelect(
       'SELECT tp.deck_id AS deck, d.name AS name, d.image_path AS img, tp.player_id AS pid, '
-      't.top_cut_size AS top, tp.final_position AS pos '
+      't.top_cut_size AS top, tp.final_position AS pos, COALESCE(sr.points, 0) AS pts, '
+      '(SELECT COUNT(*) FROM tournament_players x WHERE x.tournament_id = t.id AND x.deleted_at IS NULL) AS n '
       'FROM tournament_players tp '
       'JOIN tournaments t ON t.id = tp.tournament_id '
       'JOIN decks d ON d.id = tp.deck_id '
+      'LEFT JOIN season_results sr ON sr.tournament_id = t.id AND sr.player_id = tp.player_id '
+      'AND sr.deleted_at IS NULL '
       'WHERE $finished AND tp.deleted_at IS NULL AND tp.deck_id IS NOT NULL',
       variables: [sid],
     ).get();
@@ -291,6 +328,8 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             topCutSize: e.read<int>('top'),
             finalPosition: e.read<int?>('pos'),
             imagePath: e.read<String?>('img'),
+            points: e.read<int>('pts'),
+            participants: e.read<int>('n'),
           ),
       ],
       matches: matches,
@@ -337,15 +376,17 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
     final db = attachedDatabase;
     return customSelect(
       'SELECT t.id AS tid, t.name AS tname, t.date AS tdate, t.top_cut_size AS top, '
-      'p.id AS pid, p.nickname AS nick, tp.final_position AS pos '
+      'p.id AS pid, p.nickname AS nick, tp.final_position AS pos, COALESCE(sr.points, 0) AS pts '
       'FROM tournament_players tp '
       'JOIN tournaments t ON t.id = tp.tournament_id '
       'JOIN players p ON p.id = tp.player_id '
+      'LEFT JOIN season_results sr ON sr.tournament_id = t.id AND sr.player_id = tp.player_id '
+      'AND sr.deleted_at IS NULL '
       "WHERE (t.season_id = ?1 OR ?1 = '*') AND t.deleted_at IS NULL "
       "AND t.status = 'finished' AND tp.deleted_at IS NULL AND tp.deck_id = ?2 "
       'ORDER BY t.date DESC, tp.final_position ASC',
       variables: [Variable.withString(seasonId), Variable.withString(deckId)],
-      readsFrom: {db.tournaments, db.tournamentPlayers, db.players},
+      readsFrom: {db.tournaments, db.tournamentPlayers, db.players, seasonResults},
     ).watch().map((rows) => [
           for (final r in rows)
             DeckTournamentEntry(
@@ -356,6 +397,7 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
               playerName: r.read<String>('nick'),
               topCutSize: r.read<int>('top'),
               finalPosition: r.read<int?>('pos'),
+              points: r.read<int>('pts'),
             ),
         ]);
   }
@@ -495,6 +537,13 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
                 'l': r.losses,
                 'd': r.draws,
                 'deck': r.lastDeck,
+                // Puntuación del ranking (desde el 26/11/2026).
+                'v': 2,
+                'titles': r.titles,
+                'bestScore': r.bestScore,
+                'topCuts': r.topCuts,
+                'tcT': r.tcTournaments,
+                'exp': r.expectedSum,
               }),
             ),
         ]);
@@ -504,7 +553,7 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
               seasonId: seasonId,
               deckId: d.deckId,
               rank: d.rank,
-              score: d.power.toDouble(),
+              score: d.score,
               statsJson: jsonEncode({
                 'name': d.name,
                 'tier': d.tier.name,
@@ -518,6 +567,14 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
                 'best': d.bestPosition,
                 'swiss': [d.swissWins, d.swissLosses, d.swissDraws],
                 'top': [d.topWins, d.topLosses],
+                // Puntuación de la tier list (desde el 26/11/2026).
+                'v': 2,
+                'points': d.points,
+                'bestScore': d.bestScore,
+                'tc': [d.tcEntries, d.topCuts],
+                'exp': d.expectedSum,
+                'vs': [d.mWins, d.mLosses, d.mDraws],
+                'mirrors': d.mirrors,
               }),
             ),
         ]);
@@ -555,18 +612,22 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
     });
   }
 
-  /// Ranking guardado al cerrar la temporada (null = no hay foto).
-  Future<List<RankingRow>?> _snapshotRanking(String seasonId) async {
+  /// Ranking guardado al cerrar la temporada (null = no hay foto) y si la
+  /// foto trae los datos de la puntuación (cerradas desde el 26/11/2026).
+  Future<(List<RankingRow>, bool)?> _snapshotRanking(String seasonId) async {
     final db = attachedDatabase;
     final rows = await (select(db.rankingSnapshots)
           ..where((r) => r.seasonId.equals(seasonId) & r.deletedAt.isNull())
           ..orderBy([(r) => OrderingTerm.asc(r.rank)]))
         .get();
     if (rows.isEmpty) return null;
-    return [
+    var scored = true;
+    final out = [
       for (final r in rows)
         () {
           final j = jsonDecode(r.statsJson) as Map<String, dynamic>;
+          if (j['v'] != 2) scored = false;
+          int n(Object? v) => v is num ? v.toInt() : 0;
           return RankingRow(
             playerId: r.playerId,
             nickname: j['nickname'] as String? ?? '?',
@@ -580,9 +641,16 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             rank: r.rank,
             games: j['games'] as int?,
             bestLabel: j['bestLabel'] as String?,
+            imported: j['imported'] == true,
+            titles: n(j['titles']),
+            bestScore: n(j['bestScore']),
+            topCuts: n(j['topCuts']),
+            tcTournaments: n(j['tcT']),
+            expectedSum: (j['exp'] as num?)?.toDouble() ?? 0,
           );
         }(),
     ];
+    return (out, scored);
   }
 
   /// Tabla de mazos guardada al cerrar la temporada (null = no hay foto).
@@ -594,11 +662,13 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
           ..orderBy([(r) => OrderingTerm.asc(r.rank)]))
         .get();
     if (rows.isEmpty) return null;
+    // Foto anterior a la puntuación nueva: null (se recalcula en vivo).
+    if (rows.any((r) => (jsonDecode(r.statsJson) as Map)['v'] != 2)) return null;
     final images = {
       for (final d in await select(db.decks).get()) d.id: d.imagePath,
     };
     int n(Object? v) => v is num ? v.toInt() : 0;
-    return [
+    final list = [
       for (final r in rows)
         () {
           final j = jsonDecode(r.statsJson) as Map<String, dynamic>;
@@ -621,35 +691,26 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             ..tier = DeckTier.values.asNameMap()[j['tier']] ?? DeckTier.rogue;
           final pilots = j['pilots'];
           if (pilots is List) s.pilots.addAll(pilots.whereType<String>());
+          final tc = (j['tc'] as List?) ?? const [0, 0];
+          final vs = (j['vs'] as List?) ?? const [0, 0, 0];
+          s
+            ..points = n(j['points'])
+            ..bestScore = n(j['bestScore'])
+            ..tcEntries = n(tc.elementAtOrNull(0))
+            ..topCuts = n(tc.elementAtOrNull(1))
+            ..expectedSum = (j['exp'] as num?)?.toDouble() ?? 0
+            ..mWins = n(vs.elementAtOrNull(0))
+            ..mLosses = n(vs.elementAtOrNull(1))
+            ..mDraws = n(vs.elementAtOrNull(2))
+            ..mirrors = n(j['mirrors']);
           return s;
         }(),
     ];
-  }
-}
-
-/// Acumulado de un jugador para el ranking global.
-class _GlobalAcc {
-  _GlobalAcc(this.nickname);
-
-  final String nickname;
-  int points = 0, tournaments = 0, wins = 0, losses = 0, draws = 0, games = 0;
-  int best = 0;
-  String? bestLabel;
-  String? lastDeck;
-
-  void add(RankingRow r) {
-    points += r.points;
-    tournaments += r.tournaments;
-    wins += r.wins;
-    losses += r.losses;
-    draws += r.draws;
-    games += r.played;
-    // Mejor posición: la más baja (0 = sin dato).
-    if (r.bestPosition > 0 && (best == 0 || r.bestPosition < best)) {
-      best = r.bestPosition;
-      bestLabel = r.bestLabel;
+    // El orden y los tiers de la foto; el desglose se calcula con sus datos.
+    final maxPoints = list.fold<int>(0, (m, d) => d.points > m ? d.points : m);
+    for (final d in list) {
+      d.breakdown = d.components(maxPoints);
     }
-    // Las temporadas llegan en orden: se queda el último mazo conocido.
-    if (r.lastDeck != null) lastDeck = r.lastDeck;
+    return list;
   }
 }

@@ -264,12 +264,12 @@ class _TierTab extends ConsumerWidget {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: Text(
                   '$deckLegend.\n\n'
-                  'En torneos sin Top Cut cuentan como Top los 4 primeros.\n'
-                  'Tier según el Power del mejor mazo: S ≥ 70 % · A ≥ 40 % · B ≥ 15 % · C el resto · '
-                  'Rogue/Local = sin Top.\n'
-                  'Desempates: Conversión → Presencia. '
+                  'Los torneos sin Top Cut (menos de 6 jugadores) no cuentan para la conversión.\n'
+                  'Tier según la puntuación del mejor mazo: S ≥ 80 % · A ≥ 60 % · B ≥ 40 % · C el resto · '
+                  'Rogue/Local = ningún Top Cut.\n'
+                  'Desempates: puntos → títulos → winrate ajustado → conversión ajustada → presencia. '
                   'Solo cuentan torneos terminados. Desliza la tabla para ver todas las columnas; '
-                  'toca un mazo para ver su ficha.',
+                  'toca un mazo para ver su ficha y el desglose de su puntuación.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ),

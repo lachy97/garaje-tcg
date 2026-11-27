@@ -75,7 +75,11 @@ class DeckTournamentEntry {
     required this.playerName,
     required this.topCutSize,
     this.finalPosition,
+    this.points = 0,
   });
+
+  /// Puntos de ranking que ganó el piloto en ese torneo.
+  final int points;
 
   final String tournamentId;
   final String tournamentName;

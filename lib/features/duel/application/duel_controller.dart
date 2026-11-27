@@ -196,4 +196,36 @@ class DuelThemeController extends Notifier<DuelTheme> {
 
 final duelThemeProvider = NotifierProvider<DuelThemeController, DuelTheme>(DuelThemeController.new);
 
+/// Giro de cada lado de la calculadora, en cuartos de vuelta ([abajo,
+/// arriba]; cada toque, 90° más). Como el tema, es un ajuste del teléfono: se
+/// recuerda para la próxima vez.
+class DuelTurnsController extends Notifier<List<int>> {
+  static const _key = 'duel.turns';
+
+  @override
+  List<int> build() {
+    SharedPreferences.getInstance()
+        .then((p) {
+          final v = (p.getString(_key) ?? '').split(',').map(int.tryParse).toList();
+          if (v.length == 2 && v.every((x) => x != null) && ref.mounted) {
+            state = [v[0]! % 4, v[1]! % 4];
+          }
+        })
+        .catchError((_) {});
+    return const [0, 0];
+  }
+
+  /// Gira el lado [p] 90° más.
+  Future<void> rotate(int p) async {
+    final next = [...state]..[p] = (state[p] + 1) % 4;
+    state = next;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, next.join(','));
+    } catch (_) {}
+  }
+}
+
+final duelTurnsProvider = NotifierProvider<DuelTurnsController, List<int>>(DuelTurnsController.new);
+
 final duelProvider = NotifierProvider<DuelController, DuelMatch?>(DuelController.new);

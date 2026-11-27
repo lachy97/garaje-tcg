@@ -23,8 +23,12 @@ Future<void> exportRankingImage(
       items: rows,
       tableBuilder: (page, width) =>
           RankingTable(rows: page, fixedWidth: width, forExport: true),
-      legend: '${rows.length} jugadores · PJ partidas jugadas · V/D/E victorias, derrotas, '
-          'empates · WR% victorias/partidas · Torn torneos · Mejor posición alcanzada',
+      legend: rows.isNotEmpty && rows.first.score != null
+          ? '${rows.length} jugadores · Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + '
+              'conversión a Top Cut ajustada 15 % · PJ partidas · WR aj. winrate ajustado a la muestra · '
+              'Torn torneos · Tops Top Cuts · Conv. Top Cuts/torneos con Top Cut'
+          : '${rows.length} jugadores · PJ partidas jugadas · V/D/E victorias, derrotas, '
+              'empates · WR% victorias/partidas · Torn torneos · Mejor posición alcanzada',
       fileBase: season == null ? 'ranking_garage_tcg_global' : 'ranking_garage_tcg_${season.year}_T${season.quarter}',
       shareText: season == null ? 'Ranking global Garage TCG' : 'Ranking Garage TCG · Temporada $label',
       rowHeightEstimate: 46,

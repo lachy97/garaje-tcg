@@ -8,6 +8,8 @@ import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/db/database_provider.dart';
 import '../../../core/utils/season_utils.dart';
+import '../../ranking/presentation/ranking_detail.dart' show ScoreBreakdown;
+import '../../ranking/presentation/ranking_table.dart' show fmt2;
 import '../../ranking/presentation/season_picker.dart';
 import '../../../app/widgets/neon_table.dart';
 import '../../../core/db/app_database.dart';
@@ -34,7 +36,7 @@ final _deckProfileProvider =
 String _pct(double v) => '${(v * 100).round()} %';
 
 /// Ficha de un mazo, como la de un jugador, en cuatro pestañas:
-/// Resumen (Power, tier, partidas, mejor y peor piloto, mejor y peor
+/// Resumen (puntuación, tier, partidas, mejor y peor piloto, mejor y peor
 /// enfrentamiento), Pilotos (cómo le fue a cada jugador con el mazo),
 /// Rivales (contra cada mazo y cada jugador) e Historial (torneos y
 /// partidas). Arriba se elige la temporada o el histórico.
@@ -601,9 +603,10 @@ class _Header extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              stat('Power', '${deck.power}'),
+              stat('Puntuación', deck.breakdown == null ? '—' : fmt2(deck.breakdown!.total)),
+              stat('Puntos', '${deck.points}'),
               stat('Presencia', pct(deck.presence)),
-              stat('Conversión', pct(deck.conversion)),
+              stat('Conversión', deck.tcEntries == 0 ? '—' : pct(deck.conversion)),
             ],
           ),
           const SizedBox(height: 10),
@@ -612,16 +615,31 @@ class _Header extends StatelessWidget {
             children: [
               stat('Inscripciones', '${deck.entries}'),
               stat('Pilotos', '${deck.pilots.length}'),
-              stat('Tops', '${deck.topEntries}'),
+              stat('Top Cuts', '${deck.topCuts}'),
               stat('Títulos', '${deck.titles}'),
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            'Partidas: ${deck.wins}-${deck.losses}-${deck.swissDraws} '
-            '(${deck.played == 0 ? '-' : pct(deck.winrate)} de victorias)',
+            'Partidas sin espejos: ${deck.wins}-${deck.losses}-${deck.draws} '
+            '(${deck.played == 0 ? '-' : pct(deck.winrate)} de victorias)'
+            '${deck.mirrors == 0 ? '' : ' · ${deck.mirrors} espejo(s)'}',
             style: TextStyle(color: AppColors.textSecondary),
           ),
+          // Desglose de la puntuación (las mismas fórmulas que el ranking).
+          if (deck.breakdown != null) ...[
+            const SizedBox(height: 12),
+            ScoreBreakdown(
+              s: deck.breakdown!,
+              pointsDetail: '${deck.points} pts de ranking ganados con el mazo · el mejor mazo vale 100',
+              bestText: deck.bestPosition == null ? '—' : '${deck.bestPosition}º',
+              games: deck.played,
+              tournaments: deck.entries,
+              tournamentsWord: ('inscripción', 'inscripciones'),
+              topCuts: deck.topCuts,
+              tcTournaments: deck.tcEntries,
+            ),
+          ],
         ],
       ),
     );
@@ -700,8 +718,9 @@ class _EntriesState extends ConsumerState<_Entries> {
                 ),
                 title: Text(e.playerName, style: const TextStyle(fontWeight: FontWeight.w700)),
                 subtitle: Text('${e.tournamentName} · ${day.format(e.date)}'),
-                trailing: e.power > 0
-                    ? Text('+${e.power}',
+                // Puntos de ranking que ganó con el mazo.
+                trailing: e.points > 0
+                    ? Text('+${e.points} pts',
                         style: TextStyle(
                             fontWeight: FontWeight.w900, color: AppColors.neon))
                     : null,
