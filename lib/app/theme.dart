@@ -21,6 +21,9 @@ class AppPalette {
     required this.draw,
     required this.loss,
     required this.logo,
+    this.winColor,
+    this.onAccentColor,
+    this.glows = true,
   });
 
   final bool isDark;
@@ -43,6 +46,18 @@ class AppPalette {
 
   /// Color del logo (blanco en oscuro, casi negro en claro).
   final Color logo;
+
+  /// Victoria en los resultados (null = el acento, como en Neón).
+  final Color? winColor;
+
+  /// Texto sobre el acento (botones). null = negro en oscuro, blanco en claro.
+  final Color? onAccentColor;
+
+  /// Brillos ("glow") en títulos y tarjetas: solo el tema Neón.
+  final bool glows;
+
+  Color get win => winColor ?? neon;
+  Color get onAccent => onAccentColor ?? (isDark ? Colors.black : Colors.white);
 
   /// Modo oscuro: negro de fondo + verdes neón (el de siempre).
   static const dark = AppPalette(
@@ -99,14 +114,21 @@ class AppColors {
   /// Paleta elegida (modo claro u oscuro).
   static AppPalette _user = AppPalette.dark;
 
+  /// Variante oscura del tema elegido: la de las imágenes que se comparten.
+  static AppPalette exportPalette = AppPalette.dark;
+
   /// Mientras se dibuja una imagen para compartir: siempre oscura.
   static int _forceDark = 0;
 
-  static AppPalette get _p => _forceDark > 0 ? AppPalette.dark : _user;
+  static AppPalette get _p => _forceDark > 0 ? exportPalette : _user;
 
   /// Paleta elegida por el usuario (la de la interfaz).
   static AppPalette get palette => _user;
   static set palette(AppPalette p) => _user = p;
+
+  /// Paleta con la que se dibuja ahora (la de las imágenes mientras se
+  /// exporta una).
+  static AppPalette get current => _p;
   static bool get isDark => _p.isDark;
 
   // Fondos
@@ -130,7 +152,10 @@ class AppColors {
   static Color get textDisabled => _p.textDisabled;
 
   // Semánticos (resultados)
-  static Color get win => _p.neon;
+  static Color get win => _p.win;
+
+  /// Texto sobre el acento.
+  static Color get onAccent => _p.onAccent;
   static Color get draw => _p.draw;
   static Color get loss => _p.loss;
 
@@ -138,16 +163,24 @@ class AppColors {
   static Color get logo => _p.logo;
 
   /// Sombra luminosa reutilizable ("glow"). En claro, una sombra suave.
+  /// Los temas sobrios no brillan: una sombra discreta.
   static List<BoxShadow> glow({Color? color, double strength = 1}) => [
-        BoxShadow(
-          color: (color ?? neon).withValues(alpha: (_p.isDark ? 0.35 : 0.18) * strength),
-          blurRadius: (_p.isDark ? 18 : 10) * strength,
-          spreadRadius: _p.isDark ? 1 : 0,
-        ),
+        if (_p.glows)
+          BoxShadow(
+            color: (color ?? neon).withValues(alpha: (_p.isDark ? 0.35 : 0.18) * strength),
+            blurRadius: (_p.isDark ? 18 : 10) * strength,
+            spreadRadius: _p.isDark ? 1 : 0,
+          )
+        else
+          BoxShadow(
+            color: Colors.black.withValues(alpha: (_p.isDark ? 0.35 : 0.08) * strength),
+            blurRadius: 8 * strength,
+            offset: const Offset(0, 2),
+          ),
       ];
 
   /// Sombra para textos destacados (títulos con brillo). En claro, sin brillo.
-  static List<Shadow> textGlow({Color? color, double blur = 12}) => _p.isDark
+  static List<Shadow> textGlow({Color? color, double blur = 12}) => _p.isDark && _p.glows
       ? [Shadow(color: (color ?? neon).withValues(alpha: 0.7), blurRadius: blur)]
       : const [];
 
@@ -185,9 +218,9 @@ class AppTheme {
   static ThemeData get light => build(AppPalette.light);
 
   static ThemeData build(AppPalette p) {
-    final onAccent = p.isDark ? Colors.black : Colors.white;
+    final onAccent = p.onAccent;
     List<Shadow> glow({double blur = 12}) =>
-        p.isDark ? [Shadow(color: p.neon.withValues(alpha: 0.7), blurRadius: blur)] : const [];
+        p.isDark && p.glows ? [Shadow(color: p.neon.withValues(alpha: 0.7), blurRadius: blur)] : const [];
     final scheme = ColorScheme(
       brightness: p.isDark ? Brightness.dark : Brightness.light,
       primary: p.neon,
@@ -196,7 +229,9 @@ class AppTheme {
       onPrimaryContainer: p.neonBright,
       secondary: p.leaf,
       onSecondary: onAccent,
-      secondaryContainer: p.isDark ? const Color(0xFF1C3524) : const Color(0xFFDDEDD5),
+      secondaryContainer: p.glows
+          ? (p.isDark ? const Color(0xFF1C3524) : const Color(0xFFDDEDD5))
+          : Color.lerp(p.surfaceHigh, p.neon, p.isDark ? 0.18 : 0.12)!,
       onSecondaryContainer: p.textPrimary,
       tertiary: p.draw,
       onTertiary: onAccent,

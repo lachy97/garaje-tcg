@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paletas Garage TCG</title>
+<style>
+  :root { --page:#f2f2f4; --ink:#1b1b1f; --muted:#62626b; --card:#ffffff; --line:#e2e2e6; }
+  @media (prefers-color-scheme: dark) { :root { --page:#121214; --ink:#ececf0; --muted:#9a9aa3; --card:#1b1b1f; --line:#2c2c32; } }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { max-width:1200px; margin:0 auto; padding:28px 16px 8px; }
+  h1 { margin:0 0 6px; font-size:24px; }
+  header p { margin:0; color:var(--muted); font-size:14px; line-height:1.5; }
+  .grid { max-width:1200px; margin:0 auto; padding:16px; display:grid; gap:16px; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:16px; padding:14px; }
+  .top { display:flex; align-items:baseline; gap:8px; }
+  .num { font-weight:900; color:var(--muted); }
+  .name { font-weight:800; font-size:17px; }
+  .idea { color:var(--muted); font-size:13px; margin:4px 0 10px; line-height:1.4; }
+  .swatches { display:flex; gap:6px; margin-bottom:10px; }
+  .sw { flex:1; height:30px; border-radius:6px; border:1px solid rgba(127,127,127,.25); position:relative; }
+  .sw span { position:absolute; bottom:-16px; left:0; right:0; text-align:center; font-size:9px; color:var(--muted); font-family: ui-monospace, monospace; }
+  .phones { display:flex; gap:10px; margin-top:22px; }
+  .phone { flex:1; border-radius:14px; padding:10px; background:var(--bg); color:var(--tx); border:1px solid var(--ol); min-width:0; }
+  .phone .bar { font-weight:900; text-align:center; letter-spacing:1px; font-size:13px; color:var(--ac); }
+  .tabs { display:flex; justify-content:space-around; font-size:10px; margin:8px 0 6px; color:var(--t2); }
+  .tabs b { color:var(--ac); border-bottom:2px solid var(--ac); padding-bottom:2px; font-weight:700; }
+  .row { display:flex; align-items:center; gap:6px; background:var(--sf); border-radius:8px; padding:6px 7px; margin-bottom:5px; font-size:11px; border-left:3px solid transparent; }
+  .row.first { border-left-color:var(--ac); }
+  .row .r { width:12px; font-weight:900; color:var(--t2); }
+  .row.first .r, .row.first .p { color:var(--ac); }
+  .row .n { flex:1; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; font-weight:700; }
+  .row .p { font-weight:900; }
+  .res { display:flex; gap:4px; margin:6px 0; }
+  .res i { font-style:normal; font-size:9px; font-weight:800; padding:2px 5px; border-radius:5px; }
+  .btn { display:block; text-align:center; background:var(--ac); color:var(--on); font-weight:800; font-size:11px; border-radius:8px; padding:7px; margin-top:6px; }
+  .btn2 { display:block; text-align:center; border:1px solid var(--ol); color:var(--tx); font-size:11px; border-radius:8px; padding:6px; margin-top:5px; }
+  .lbl { font-size:9px; color:var(--t2); text-align:center; margin-top:5px; text-transform:uppercase; letter-spacing:1px; }
+  footer { max-width:1200px; margin:0 auto; padding:4px 16px 32px; color:var(--muted); font-size:13px; line-height:1.5; }
+</style>
+</head>
+<body>
+<header>
+  <h1>10 paletas para Garage TCG</h1>
+  <p>Cada tarjeta muestra la paleta en modo oscuro y claro sobre una pantalla de ranking. Los colores de resultado (victoria, empate, derrota) se mantienen en todas, en tonos sobrios, para que se sigan distinguiendo.</p>
+</header>
+<div class="grid" id="grid"></div>
+<footer>Elige una o dos y dime el número. También se pueden mezclar (por ejemplo, el fondo de una con el acento de otra).</footer>
+<script>
+const P = [
+  { name:'Acero', idea:'Grafito con azul acero. Sobria y tecnológica, la más "app profesional".',
+    dark:{bg:'#0E1116',sf:'#171C24',ac:'#5B8DEF',tx:'#E6EAF2',t2:'#8B95A7',ol:'#2A3240',on:'#0B1220'},
+    light:{bg:'#F4F6FA',sf:'#FFFFFF',ac:'#2F5FC4',tx:'#141A24',t2:'#5A6577',ol:'#D5DBE5',on:'#FFFFFF'} },
+  { name:'Oro imperial', idea:'Negro azulado con dorado. Ambiente de trofeo y torneo serio.',
+    dark:{bg:'#0B0F1A',sf:'#141A28',ac:'#C9A227',tx:'#EDE8DA',t2:'#9A9381',ol:'#2A3142',on:'#1A1400'},
+    light:{bg:'#F7F5EF',sf:'#FFFFFF',ac:'#9A7A12',tx:'#1C1A14',t2:'#6B6556',ol:'#E2DCCB',on:'#FFFFFF'} },
+  { name:'Burdeos', idea:'Carbón con rojo vino. Elegante y con carácter, sin ser agresiva.',
+    dark:{bg:'#121011',sf:'#1C1819',ac:'#B23A48',tx:'#EEE6E7',t2:'#A0918F',ol:'#33292B',on:'#FFFFFF'},
+    light:{bg:'#F7F3F3',sf:'#FFFFFF',ac:'#8E2A37',tx:'#1E1617',t2:'#6E5E60',ol:'#E6D9DA',on:'#FFFFFF'} },
+  { name:'Pizarra', idea:'Gris pizarra con cian. Limpia y moderna, muy legible al sol.',
+    dark:{bg:'#0F172A',sf:'#1A2336',ac:'#38BDF8',tx:'#E2E8F0',t2:'#94A3B8',ol:'#2B3650',on:'#05202E'},
+    light:{bg:'#F1F5F9',sf:'#FFFFFF',ac:'#0284C7',tx:'#0F172A',t2:'#5B6B80',ol:'#D7DEE8',on:'#FFFFFF'} },
+  { name:'Plata', idea:'Casi monocromo: negro, grises y plata. Lo más serio y minimalista.',
+    dark:{bg:'#0A0A0B',sf:'#161618',ac:'#D4D4D8',tx:'#F2F2F3',t2:'#8E8E96',ol:'#2A2A2E',on:'#111113'},
+    light:{bg:'#F5F5F6',sf:'#FFFFFF',ac:'#3F3F46',tx:'#111113',t2:'#6B6B73',ol:'#DEDEE2',on:'#FFFFFF'} },
+  { name:'Marino y naranja', idea:'Azul marino con naranja. Deportiva y enérgica, estilo liga.',
+    dark:{bg:'#0B1526',sf:'#13213A',ac:'#F08A24',tx:'#E6ECF5',t2:'#8FA0B8',ol:'#24344F',on:'#1F1000'},
+    light:{bg:'#F3F6FA',sf:'#FFFFFF',ac:'#D0700F',tx:'#0E1A2E',t2:'#5A6A82',ol:'#D6DEEA',on:'#FFFFFF'} },
+  { name:'Índigo', idea:'Grafito con índigo. Toque moderno y un poco "gamer" sin pasarse.',
+    dark:{bg:'#0F1016',sf:'#181A24',ac:'#7C83F0',tx:'#E7E8F2',t2:'#9294A8',ol:'#2A2D3E',on:'#0C0D1A'},
+    light:{bg:'#F4F4F9',sf:'#FFFFFF',ac:'#4F46E5',tx:'#15162A',t2:'#5F6178',ol:'#DCDCEA',on:'#FFFFFF'} },
+  { name:'Cobre', idea:'Marrón café con cobre. Cálida, de club o tienda física.',
+    dark:{bg:'#14110F',sf:'#1E1A17',ac:'#C8743B',tx:'#EFE7E0',t2:'#A3968A',ol:'#352D27',on:'#1C0E04'},
+    light:{bg:'#F8F4F0',sf:'#FFFFFF',ac:'#A65A24',tx:'#1F1813',t2:'#6E6156',ol:'#E6DBD0',on:'#FFFFFF'} },
+  { name:'Ártico', idea:'Pensada para modo claro por defecto: blanco y azul marino, estilo institucional.',
+    dark:{bg:'#0D1521',sf:'#16202F',ac:'#7FA7D9',tx:'#E4EAF2',t2:'#8C9AAE',ol:'#26344A',on:'#0A1422'},
+    light:{bg:'#F5F7FA',sf:'#FFFFFF',ac:'#1F4E79',tx:'#0F1B2A',t2:'#5B6878',ol:'#D9E0E8',on:'#FFFFFF'} },
+  { name:'Duelista', idea:'Negro con rojo intenso y detalles dorados. La más cercana a Yu-Gi-Oh!.',
+    dark:{bg:'#0D0D0F',sf:'#18181B',ac:'#D72631',tx:'#F1EDED',t2:'#A3999A',ol:'#2E2A2B',on:'#FFFFFF', gold:'#C9A227'},
+    light:{bg:'#F7F5F5',sf:'#FFFFFF',ac:'#B81E28',tx:'#1A1414',t2:'#6E6262',ol:'#E5DCDC',on:'#FFFFFF', gold:'#9A7A12'} },
+];
+// Resultados (iguales en todas): victoria, empate, derrota.
+const RES = { dark:['#4CAF7A','#D9B44A','#E06666'], light:['#2E8B57','#A8800F','#C0392B'] };
+const rows = [['1','Javier','78,42'],['2','Lachy','71,05'],['3','Yuri','64,90']];
+
+function phone(p, mode) {
+  const c = p[mode];
+  const st = Object.entries(c).map(([k,v]) => `--${k}:${v}`).join(';');
+  const res = RES[mode];
+  return `<div class="phone" style="${st}">
+    <div class="bar">RANKING</div>
+    <div class="tabs"><b>Ranking</b><span>Tier list</span><span>Enfrent.</span></div>
+    ${rows.map((r,i)=>`<div class="row ${i===0?'first':''}"><span class="r">${r[0]}</span><span class="n">${r[1]}</span><span class="p">${r[2]}</span></div>`).join('')}
+    <div class="res"><i style="background:${res[0]}22;color:${res[0]}">2-0</i><i style="background:${res[1]}22;color:${res[1]}">1-1-1</i><i style="background:${res[2]}22;color:${res[2]}">0-2</i>${c.gold?`<i style="background:${c.gold}22;color:${c.gold}">★ Campeón</i>`:''}</div>
+    <span class="btn">Generar ronda 3</span>
+    <span class="btn2">Compartir</span>
+    <div class="lbl">${mode === 'dark' ? 'Oscuro' : 'Claro'}</div>
+  </div>`;
+}
+
+document.getElementById('grid').innerHTML = P.map((p,i) => `
+  <div class="card">
+    <div class="top"><span class="num">${i+1}</span><span class="name">${p.name}</span></div>
+    <div class="idea">${p.idea}</div>
+    <div class="swatches">${['bg','sf','ac','tx','t2'].map(k=>`<div class="sw" style="background:${p.dark[k]}"><span>${p.dark[k]}</span></div>`).join('')}</div>
+    <div class="phones">${phone(p,'dark')}${phone(p,'light')}</div>
+  </div>`).join('');
+</script>
+</body>
+</html>

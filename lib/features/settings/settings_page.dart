@@ -7,6 +7,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../app/restartable_app.dart';
+import '../../app/color_themes.dart';
 import '../../app/theme.dart';
 import '../../app/theme_mode.dart';
 import '../../core/notify/app_notifier.dart';
@@ -267,10 +268,14 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                       onSelectionChanged: (v) =>
                           ref.read(themeModeProvider.notifier).set(v.first),
                     ),
+                    const SizedBox(height: 14),
+                    Text('Colores', style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.textSecondary)),
+                    const SizedBox(height: 8),
+                    const _ColorThemePicker(),
                     const SizedBox(height: 8),
                     Text(
-                      'Sistema: sigue el modo del teléfono. Las imágenes que se comparten '
-                      'son siempre oscuras.',
+                      'Sistema: sigue el modo del teléfono. Las imágenes que se comparten salen con '
+                      'estos colores, siempre en oscuro.',
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
                     ),
                   ],
@@ -370,5 +375,69 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
         ],
       ),
     );
+  }
+}
+
+/// Temas de color: una muestra de cada uno (fondo, superficie y acento de su
+/// modo oscuro); tocarla lo aplica.
+class _ColorThemePicker extends ConsumerWidget {
+  const _ColorThemePicker();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(colorThemeProvider);
+    return LayoutBuilder(builder: (context, c) {
+      final w = (c.maxWidth - 16) / 3;
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final t in AppColorTheme.values)
+            InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: () => ref.read(colorThemeProvider.notifier).set(t),
+              child: Container(
+                width: w,
+                padding: const EdgeInsets.fromLTRB(8, 8, 8, 6),
+                decoration: BoxDecoration(
+                  color: t.dark.background,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: t == current ? AppColors.neon : t.dark.outline,
+                    width: t == current ? 2.5 : 1,
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        for (final col in [t.dark.surfaceHighest, t.dark.neon, t.light.neon])
+                          Container(
+                            width: 14,
+                            height: 14,
+                            margin: const EdgeInsets.only(right: 4),
+                            decoration: BoxDecoration(color: col, shape: BoxShape.circle),
+                          ),
+                        const Spacer(),
+                        if (t == current) Icon(Icons.check_circle, size: 16, color: t.dark.neon),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(t.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: t.dark.textPrimary)),
+                    Text(t.description,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 10, color: t.dark.textSecondary)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      );
+    });
   }
 }

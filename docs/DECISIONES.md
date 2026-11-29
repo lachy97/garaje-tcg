@@ -680,3 +680,18 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - El **Power** antiguo (8/6/4/2/1) ya no ordena nada. Se sigue calculando solo para no romper datos guardados.
 - **Temporada cerrada**: la foto de mazos (`deck_snapshots`, `v: 2`) guarda los datos de la puntuación. Una foto anterior se recalcula con sus torneos.
 - Pruebas en `test/deck_stats_test.dart`: componentes, espejos, torneos sin Top Cut, doble derrota, umbrales de tier y empates.
+
+## Temas de color de la app (29/11)
+- **Ajustes → Apariencia → Colores**: 11 temas, cada uno con modo oscuro y claro (el modo sigue siendo Sistema, Claro u Oscuro).
+  - Por defecto: **Acero**.
+  - Los demás: Oro imperial, Burdeos, Pizarra, Plata, Marino y naranja, Índigo, Cobre, Ártico, Duelista y **Neón (clásico)**, el verde de siempre.
+  - Se recuerda en el teléfono (`ui.colorTheme`). Vista previa de las paletas: `paletas_garage_tcg.html`.
+- **Código**:
+  - `lib/app/color_themes.dart` (`AppColorTheme`, `colorThemeProvider`).
+  - Cada paleta se deriva de 7 colores: fondo, superficie, acento, texto, texto secundario, borde y texto sobre el acento; a veces, un secundario (dorado en Duelista).
+  - `AppPalette` añade `winColor`, `onAccentColor` y `glows`.
+- **Temas sobrios**:
+  - Sin brillos neón: sombra discreta en las tarjetas y títulos sin glow.
+  - Resultados con victoria, empate y derrota en verde, ámbar y rojo apagados, iguales en todos (`AppColors.win` ya no es el acento).
+  - El top 8 del ranking va en un degradado del acento.
+- **Imágenes que se comparten**: salen con la variante oscura del tema elegido (`AppColors.exportPalette`) en lugar del neón fijo. Los temas de la calculadora no cambian.

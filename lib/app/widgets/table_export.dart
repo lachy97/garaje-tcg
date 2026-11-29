@@ -140,7 +140,7 @@ Future<Uint8List> _capture(
 }) {
   return ScreenshotController().captureFromLongWidget(
     Theme(
-      data: AppTheme.dark,
+      data: AppTheme.build(AppColors.exportPalette),
       child: Directionality(
         textDirection: TextDirection.ltr,
         // Sin escalado de texto del sistema: la imagen sale igual en todos los móviles.

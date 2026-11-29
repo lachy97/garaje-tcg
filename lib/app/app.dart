@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/account/start_screen.dart';
 import '../core/auth/http_auth_api.dart';
+import 'color_themes.dart';
 import 'router.dart';
 import 'theme.dart';
 import 'theme_mode.dart';
@@ -17,22 +18,26 @@ class GarajeTcgApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Modo de color: el elegido en Ajustes o el del teléfono.
     final mode = ref.watch(themeModeProvider);
+    // Tema de color (Ajustes → Apariencia).
+    final colors = ref.watch(colorThemeProvider);
     final router = ref.watch(routerProvider);
     // MediaQuery propio por encima de MaterialApp: sin él no se puede leer
     // el modo (claro/oscuro) del teléfono aquí.
     return MediaQuery.fromView(
       view: View.of(context),
-      child: Builder(builder: (context) => _build(context, mode, router)),
+      child: Builder(builder: (context) => _build(context, mode, colors, router)),
     );
   }
 
-  Widget _build(BuildContext context, ThemeMode mode, GoRouter router) {
+  Widget _build(BuildContext context, ThemeMode mode, AppColorTheme colors, GoRouter router) {
     final dark = switch (mode) {
       ThemeMode.dark => true,
       ThemeMode.light => false,
       ThemeMode.system => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
     };
-    final palette = dark ? AppPalette.dark : AppPalette.light;
+    final palette = dark ? colors.dark : colors.light;
+    // Las imágenes que se comparten: la variante oscura del tema elegido.
+    AppColors.exportPalette = colors.dark;
     if (!identical(AppColors.palette, palette)) {
       AppColors.palette = palette;
       // Los colores son de la paleta activa: se redibuja todo una vez.
@@ -51,7 +56,7 @@ class GarajeTcgApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'Garage TCG',
       debugShowCheckedModeBanner: false,
-      theme: dark ? AppTheme.dark : AppTheme.light,
+      theme: AppTheme.build(palette),
       locale: const Locale('es'),
       supportedLocales: const [Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

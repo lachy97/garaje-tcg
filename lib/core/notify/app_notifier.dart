@@ -1,11 +1,10 @@
-import 'dart:ui' show Color;
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../app/theme.dart';
 import '../../features/tournaments/presentation/my_table.dart';
 import '../auth/account.dart';
 import '../auth/auth_providers.dart';
@@ -148,7 +147,7 @@ class AppNotifier {
             priority: Priority.high,
             // Icono pequeño: la casa del logo en blanco (Android lo tiñe).
             icon: 'ic_notification',
-            color: const Color(0xFF8CF04C),
+            color: AppColors.palette.neon,
             actions: [
               for (final (id, label) in actions)
                 AndroidNotificationAction(id, label, showsUserInterface: true, cancelNotification: true),

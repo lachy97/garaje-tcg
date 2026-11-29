@@ -6,27 +6,33 @@ import '../../../app/widgets/neon_table.dart';
 import '../../../app/widgets/table_export.dart';
 import '../domain/ranking_row.dart';
 
-/// Colores por puesto: degradado de verdes de la marca, del más brillante
-/// (1º) al más oscuro; del 5º al 8º un mismo verde. Del 9º en adelante, sin
-/// color propio.
-Color? rankingColor(int rank) => AppColors.isDark
-    ? switch (rank) {
-        1 => const Color(0xFFD1FFAD),
-        2 => const Color(0xFFA8F56E),
-        3 => const Color(0xFF7FD957),
-        4 => const Color(0xFF4FC08D),
-        >= 5 && <= 8 => const Color(0xFF3E9A63),
-        _ => null,
-      }
-    // Modo claro: verdes más oscuros para que se lean sobre blanco.
-    : switch (rank) {
-        1 => const Color(0xFF1B5410),
-        2 => const Color(0xFF2E7D1F),
-        3 => const Color(0xFF3B8A47),
-        4 => const Color(0xFF2F7D5B),
-        >= 5 && <= 8 => const Color(0xFF4C8E66),
-        _ => null,
-      };
+/// Colores por puesto: degradado del acento del tema, del más intenso (1º)
+/// al más apagado; del 5º al 8º un mismo tono. Del 9º en adelante, sin color
+/// propio. (En Neón, los verdes de siempre.)
+Color? rankingColor(int rank) {
+  if (rank < 1 || rank > 8) return null;
+  if (AppColors.current.glows) {
+    return AppColors.isDark
+        ? switch (rank) {
+            1 => const Color(0xFFD1FFAD),
+            2 => const Color(0xFFA8F56E),
+            3 => const Color(0xFF7FD957),
+            4 => const Color(0xFF4FC08D),
+            _ => const Color(0xFF3E9A63),
+          }
+        : switch (rank) {
+            1 => const Color(0xFF1B5410),
+            2 => const Color(0xFF2E7D1F),
+            3 => const Color(0xFF3B8A47),
+            4 => const Color(0xFF2F7D5B),
+            _ => const Color(0xFF4C8E66),
+          };
+  }
+  // Del acento hacia el texto secundario.
+  final t = switch (rank) { 1 => 0.0, 2 => 0.15, 3 => 0.3, 4 => 0.45, _ => 0.6 };
+  final top = AppColors.isDark ? Color.lerp(AppColors.neon, Colors.white, 0.25)! : AppColors.neon;
+  return Color.lerp(top, AppColors.textSecondary, t);
+}
 
 /// "72,15" (dos decimales, coma decimal).
 String fmt2(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
