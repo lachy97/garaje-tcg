@@ -265,7 +265,7 @@ class _TierTab extends ConsumerWidget {
                 child: Text(
                   '$deckLegend.\n\n'
                   'Los torneos sin Top Cut (menos de 6 jugadores) no cuentan para la conversión.\n'
-                  'Tier según los puntos del mejor mazo: S ≥ 80 % · A ≥ 60 % · B ≥ 40 % · C el resto · '
+                  'Tier según los puntos del mejor mazo: S ≥ 75 % · A ≥ 50 % · B ≥ 25 % · C el resto · '
                   'Rogue/Local = ningún Top Cut.\n'
                   'Después del desempate: Tops → winrate ajustado → inscripciones → presencia. '
                   'Solo cuentan torneos terminados. Desliza la tabla para ver todas las columnas; '

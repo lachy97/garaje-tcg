@@ -117,12 +117,12 @@ void main() {
   });
 
   test('Umbrales de tier relativos a los puntos del mejor mazo', () {
-    expect(DeckStats.tierFor(80, 100), DeckTier.s);
-    expect(DeckStats.tierFor(79.9, 100), DeckTier.a);
-    expect(DeckStats.tierFor(60, 100), DeckTier.a);
-    expect(DeckStats.tierFor(59, 100), DeckTier.b);
-    expect(DeckStats.tierFor(40, 100), DeckTier.b);
-    expect(DeckStats.tierFor(39, 100), DeckTier.c);
+    expect(DeckStats.tierFor(75, 100), DeckTier.s);
+    expect(DeckStats.tierFor(74.9, 100), DeckTier.a);
+    expect(DeckStats.tierFor(50, 100), DeckTier.a);
+    expect(DeckStats.tierFor(49, 100), DeckTier.b);
+    expect(DeckStats.tierFor(25, 100), DeckTier.b);
+    expect(DeckStats.tierFor(24, 100), DeckTier.c);
     expect(DeckStats.tierFor(0, 100), DeckTier.rogue);
     expect(DeckStats.tierFor(0, 0), DeckTier.rogue);
   });

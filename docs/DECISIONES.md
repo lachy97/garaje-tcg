@@ -742,7 +742,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Al tocar un jugador: sus puntos, el desglose del desempate y su evolución (WR ajustado y conversión).
 - **Winrate ajustado** (para todo): `(V + ½E + 10) ÷ (PJ + 20) × 100`, es decir, se suman 20 partidas "imaginarias" al 50 %. Con pocas partidas se queda cerca del 50 %; con muchas, se acerca al real. Así un 70 % en 10 partidas (56,7) no supera a un 60 % en 100 (58,3). Sin partidas, 50.
 - **Tier list**: igual que el ranking. Orden por puntos de ranking ganados con el mazo; a igualdad, desempate = Tops × 0,40 + WR ajustado (sin espejos) × 0,35 + inscripciones × 0,25; después Tops → WR ajustado → inscripciones → presencia → nombre.
-  - **Tier por puntos** respecto al mejor mazo: S ≥ 80 % · A ≥ 60 % · B ≥ 40 % · C el resto · Rogue/Local = ningún Top Cut.
+  - **Tier por puntos** respecto al mejor mazo: S ≥ 75 % · A ≥ 50 % · B ≥ 25 % (cambiado el 30/11 a petición de Lachy; antes 80 · 60 · 40) · C el resto · Rogue/Local = ningún Top Cut.
 - **Ficha del jugador (Destacados)**: el mejor mazo, el rival más difícil y a quién le gana más se eligen por el winrate ajustado (ya no hace falta un mínimo de partidas). El mejor mazo sale siempre, aunque sea también el más jugado.
 - **Ficha del mazo**: mejor y peor piloto y mejor y peor enfrentamiento, también por el winrate ajustado (sin el mínimo de 3 partidas).
 - Las fotos de temporadas cerradas guardan los mismos datos de antes: el desempate se calcula con ellos y se conserva el orden del cierre.

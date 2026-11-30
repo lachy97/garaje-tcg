@@ -90,8 +90,8 @@ extension DeckTierLabel on DeckTier {
 ///     (Tops = inscripciones que entraron al Top Cut; WR = winrate ajustado
 ///     sin espejos). Después: Tops → WR ajustado → inscripciones → presencia
 ///     → nombre.
-///   - Tier por los puntos respecto al mejor mazo: S ≥ 80 % · A ≥ 60 % ·
-///     B ≥ 40 % · C el resto · Rogue/Local = ningún Top Cut.
+///   - Tier por los puntos respecto al mejor mazo: S ≥ 75 % · A ≥ 50 % ·
+///     B ≥ 25 % · C el resto · Rogue/Local = ningún Top Cut.
 class DeckSeasonStats {
   DeckSeasonStats(this.deckId, this.name, {this.imagePath});
 
@@ -182,8 +182,8 @@ class DeckStats {
   const DeckStats._();
 
   /// Umbrales de tier respecto a los puntos del mejor mazo de la temporada.
-  /// S ≥ 80 % · A ≥ 60 % · B ≥ 40 % · C el resto · Rogue/Local = sin Top Cut.
-  static const tierThresholds = {DeckTier.s: 0.80, DeckTier.a: 0.60, DeckTier.b: 0.40};
+  /// S ≥ 75 % · A ≥ 50 % · B ≥ 25 % · C el resto · Rogue/Local = sin Top Cut.
+  static const tierThresholds = {DeckTier.s: 0.75, DeckTier.a: 0.50, DeckTier.b: 0.25};
 
   static List<DeckSeasonStats> compute({
     required List<DeckEntryRow> entries,
