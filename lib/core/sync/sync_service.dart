@@ -16,6 +16,7 @@ import '../notify/app_notifier.dart';
 import '../play/play.dart';
 import '../registrations/registrations.dart';
 import 'control.dart';
+import 'data_fixes.dart';
 import 'sync_schema.dart';
 
 /// Estado de la subida de datos al servidor.
@@ -274,6 +275,8 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
       await _applyRegistrations(session, api);
       // Resultados confirmados por los jugadores y drops desde el móvil.
       await _applyPlay(session, api);
+      // Correcciones puntuales de datos (una sola vez, se suben con el resto).
+      await applyDataFixes(_db);
       // Primera vez que esta cuenta sube desde este teléfono: todo.
       const key = 'all_enqueued_for';
       if (await _state(key) != session.account.id) {

@@ -195,6 +195,9 @@ const kDeckCatalog = <DeckCatalogEntry>[
   DeckCatalogEntry('Vayusworn', DeckCategory.more, 'vayusworn'),
   DeckCatalogEntry('Heart of the Underdog', DeckCategory.more, 'heart_of_the_underdog'),
   DeckCatalogEntry('Krystiasworn', DeckCategory.more, 'krystiasworn'),
+  // Torneo del 08/11/2026 (Lachy Lawton). Imagen: las dos ilustraciones que
+  // envió el organizador (un Blackwing y las cadenas), mitad y mitad.
+  DeckCatalogEntry('Chain-Blackwing', DeckCategory.more, 'chain_blackwing'),
 ];
 
 /// Nombres viejos que son el mismo mazo que otro del catálogo. Al abrir la app
@@ -202,6 +205,7 @@ const kDeckCatalog = <DeckCatalogEntry>[
 const Map<String, String> kDeckAliases = {
   'hybrid': 'Hybrid Blackwing',
   'dark jinzo otk': 'Jinzo OTK',
+  'chain blackwing': 'Chain-Blackwing',
 };
 
 /// Entrada del catálogo por nombre normalizado (minúsculas, espacios simples).

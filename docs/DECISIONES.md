@@ -746,3 +746,10 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - **Ficha del jugador (Destacados)**: el mejor mazo, el rival más difícil y a quién le gana más se eligen por el winrate ajustado (ya no hace falta un mínimo de partidas). El mejor mazo sale siempre, aunque sea también el más jugado.
 - **Ficha del mazo**: mejor y peor piloto y mejor y peor enfrentamiento, también por el winrate ajustado (sin el mínimo de 3 partidas).
 - Las fotos de temporadas cerradas guardan los mismos datos de antes: el desempate se calcula con ellos y se conserva el orden del cierre.
+
+## Mazo Chain-Blackwing y corrección del torneo del 08/11 (30/11) — app 0.3.6 (8), servidor sin cambios
+- **Mazo nuevo en el catálogo**: **Chain-Blackwing** ("Más mazos"), imagen `assets/decks/chain_blackwing.webp`. Igual que los mazos que combinan dos cosas, lleva media imagen de cada ilustración (un Blackwing a la izquierda y las cadenas a la derecha) con la raya negra en medio. Alias: "Chain Blackwing" se fusiona solo con él.
+- **Corrección de datos**: en el torneo del **08/11/2026**, Lachy Lawton jugó con Chain-Blackwing. El teléfono del organizador (o del administrador) lo corrige solo, una vez, antes de subir sus cambios (`lib/core/sync/data_fixes.dart`). Cambia la inscripción y el mazo de **todas sus partidas** de ese torneo (lo mismo que cambiar el mazo a mano en Jugadores), y llega a todos al sincronizar. Así se corrigen solos la tier list, la matriz de enfrentamientos, el Deck Breakdown del torneo, la ficha del mazo y la ficha de Lachy.
+  - Solo se hace una vez (marca `fix:2026-11-08:chain-blackwing` en `sync_state`). Si los datos ya estaban bien, no cambia nada. Si el torneo aún no está en el teléfono, se reintenta en la siguiente sincronización.
+  - Si no se aplicara (p. ej. el torneo lo lleva otro teléfono), se hace a mano: torneo → ⚙ Editar torneo → Jugadores → tocar a Lachy Lawton → Chain-Blackwing.
+  - Prueba: `test/data_fixes_test.dart`.
