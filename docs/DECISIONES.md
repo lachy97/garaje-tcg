@@ -727,3 +727,22 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - Lista de un jugador: cada copia se ve como una carta (3 copias = 3 cartas), sin el "×3".
 - Cabecera de Torneos: calculadora, nube de sincronización y ajustes, en ese orden.
 - Calculadora: al cambiar los LP desde el teclado, el número sube o baja animado como con los botones rápidos.
+
+## Emparejamiento por la tabla y ranking por puntos con desempate (30/11) — app 0.3.5 (7), servidor sin cambios
+- **Emparejamiento Swiss**: la ronda 1 sigue igual (al azar, definir cruces o importar texto). Desde la ronda 2 se empareja por la **tabla de clasificación** (puntos → OMW% → OOMW% → GW%): 1 vs 2, 3 vs 4, 5 vs 6… Antes era por puntos con orden al azar dentro de cada grupo.
+  - **Sin revanchas** (decisión de Lachy): si dos que tocan ya jugaron, el de arriba juega con el siguiente de la tabla con quien no haya jugado. Solo si es imposible se repite rival, lo menos posible.
+  - El BYE va al más bajo de la tabla que aún no lo tuvo.
+  - Código: `SwissPairingEngine.pairRound` usa `StandingsCalculator`. Pruebas en `test/swiss_pairing_test.dart`.
+- **Ranking de jugadores** (reemplaza a la puntuación del 26/11): manda **los puntos** de los torneos. A igualdad de puntos decide el **desempate**:
+  - `DESEMPATE = Tops × 0,40 + WR ajustado × 0,35 + Torneos × 0,25`. Cada uno se pasa a 0–100 respecto al mejor de la clasificación (el que más tiene vale 100).
+  - **Tops** = veces que entró a un Top Cut. **Torneos**: más torneos = mejor (premia la participación; decisión de Lachy). Pesos elegidos por Lachy.
+  - Después: Tops → WR ajustado → torneos → nombre.
+  - El resto de la tabla es informativo: Mejor, PJ, V/D/E, WR%, Conv. y Mazo. Columnas: Pts, Desemp., Tops, WR aj. y Torn. van juntas al principio.
+  - Global: de las temporadas importadas (T1–T3 2026) se cuenta 1 Top si su mejor puesto fue un Top (no cuenta para la conversión). T1–T3 por separado siguen con su ranking oficial.
+  - Al tocar un jugador: sus puntos, el desglose del desempate y su evolución (WR ajustado y conversión).
+- **Winrate ajustado** (para todo): `(V + ½E + 10) ÷ (PJ + 20) × 100`, es decir, se suman 20 partidas "imaginarias" al 50 %. Con pocas partidas se queda cerca del 50 %; con muchas, se acerca al real. Así un 70 % en 10 partidas (56,7) no supera a un 60 % en 100 (58,3). Sin partidas, 50.
+- **Tier list**: igual que el ranking. Orden por puntos de ranking ganados con el mazo; a igualdad, desempate = Tops × 0,40 + WR ajustado (sin espejos) × 0,35 + inscripciones × 0,25; después Tops → WR ajustado → inscripciones → presencia → nombre.
+  - **Tier por puntos** respecto al mejor mazo: S ≥ 80 % · A ≥ 60 % · B ≥ 40 % · C el resto · Rogue/Local = ningún Top Cut.
+- **Ficha del jugador (Destacados)**: el mejor mazo, el rival más difícil y a quién le gana más se eligen por el winrate ajustado (ya no hace falta un mínimo de partidas). El mejor mazo sale siempre, aunque sea también el más jugado.
+- **Ficha del mazo**: mejor y peor piloto y mejor y peor enfrentamiento, también por el winrate ajustado (sin el mínimo de 3 partidas).
+- Las fotos de temporadas cerradas guardan los mismos datos de antes: el desempate se calcula con ellos y se conserva el orden del cierre.

@@ -707,10 +707,7 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
         }(),
     ];
     // El orden y los tiers de la foto; el desglose se calcula con sus datos.
-    final maxPoints = list.fold<int>(0, (m, d) => d.points > m ? d.points : m);
-    for (final d in list) {
-      d.breakdown = d.components(maxPoints);
-    }
+    DeckStats.scoreAll(list);
     return list;
   }
 }

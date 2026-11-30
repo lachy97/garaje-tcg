@@ -79,18 +79,18 @@ class DeckTierTable extends StatelessWidget {
     NeonColumn('#', width: 32, align: TextAlign.start),
     NeonColumn('Tier', width: 44),
     NeonColumn('Mazo', width: 140, align: TextAlign.start, flex: true),
-    NeonColumn('Punt.', width: 62),
     NeonColumn('Pts', width: 52),
-    NeonColumn('Pres.', width: 52),
+    NeonColumn('Desemp.', width: 70),
+    NeonColumn('Tops', width: 44),
+    NeonColumn('WR aj.', width: 60),
     NeonColumn('Uso', width: 42),
+    NeonColumn('Pres.', width: 52),
     NeonColumn('Jug.', width: 42),
     NeonColumn('PJ', width: 38),
     NeonColumn('V', width: 34),
     NeonColumn('D', width: 34),
     NeonColumn('E', width: 34),
     NeonColumn('WR%', width: 52),
-    NeonColumn('WR aj.', width: 60),
-    NeonColumn('Tops', width: 44),
     NeonColumn('Conv.', width: 54),
     NeonColumn('Tít.', width: 40),
     NeonColumn('Mejor', width: 50),
@@ -102,14 +102,14 @@ class DeckTierTable extends StatelessWidget {
     NeonColumn('#', width: 30, align: TextAlign.start),
     NeonColumn('Tier', width: 44),
     NeonColumn('Mazo', width: 110, align: TextAlign.start, flex: true),
-    NeonColumn('Punt', width: 62),
     NeonColumn('Pts', width: 48),
-    NeonColumn('Pres', width: 50),
+    NeonColumn('Desemp', width: 62),
+    NeonColumn('Tops', width: 46),
+    NeonColumn('WRaj', width: 52),
     NeonColumn('Uso', width: 42),
+    NeonColumn('Pres', width: 50),
     NeonColumn('PJ', width: 40),
     NeonColumn('WR%', width: 54),
-    NeonColumn('WRaj', width: 52),
-    NeonColumn('Tops', width: 46),
     NeonColumn('Conv', width: 52),
     NeonColumn('Tít', width: 36),
     NeonColumn('Mejor', width: 52),
@@ -147,11 +147,13 @@ class DeckTierTable extends StatelessWidget {
                   ),
                 ],
               ),
+              Text('${d.points}', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
               Text(d.breakdown == null ? '—' : fmt2(d.breakdown!.total),
-                  style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
-              Text('${d.points}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              Text(_pct(d.presence)),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text('${d.topCuts}'),
+              Text(pct(d.adjustedWinrate, decimals: 1)),
               Text('${d.entries}'),
+              Text(_pct(d.presence)),
               if (!forExport) Text('${d.pilots.length}'),
               Text('${d.played}'),
               if (!forExport) ...[
@@ -160,8 +162,6 @@ class DeckTierTable extends StatelessWidget {
                 Text('${d.draws}', style: TextStyle(color: AppColors.draw)),
               ],
               Text(d.played == 0 ? '—' : '${(d.winrate * 100).toStringAsFixed(0)}%'),
-              Text(d.breakdown == null ? '—' : pct(d.breakdown!.adjustedWinrate, decimals: 1)),
-              Text('${d.topCuts}'),
               Text(d.tcEntries == 0 ? '—' : _pct(d.conversion)),
               Text('${d.titles}',
                   style: TextStyle(
@@ -177,8 +177,9 @@ class DeckTierTable extends StatelessWidget {
 
 String _pct(double v) => '${(v * 100).round()}%';
 
-const deckLegend = 'Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + conversión a Top Cut '
-    'ajustada 15 %, como el ranking de jugadores · Pts = puntos de ranking ganados con el mazo · '
-    'Pres = % de inscripciones con el mazo · Uso = veces inscrito · Jug = jugadores distintos · '
-    'PJ/V/D/E partidas sin espejos · WR aj. = winrate ajustado a la muestra · Tops = entradas al Top Cut · '
-    'Conv = Tops ÷ inscripciones en torneos con Top Cut · Tít = torneos ganados';
+const deckLegend = 'Orden: Pts = puntos de ranking ganados con el mazo y, a igualdad, Desemp. = Tops 40 % + '
+    'winrate ajustado 35 % + inscripciones 25 % (cada uno respecto al mejor mazo), como el ranking de jugadores · '
+    'Tier por puntos respecto al mejor mazo · Tops = entradas al Top Cut · WR aj. = winrate sin espejos ajustado '
+    'a las partidas jugadas · Uso = inscripciones · Pres = % de inscripciones con el mazo · Jug = jugadores '
+    'distintos · PJ/V/D/E partidas sin espejos · Conv = Tops ÷ inscripciones en torneos con Top Cut · '
+    'Tít = torneos ganados';

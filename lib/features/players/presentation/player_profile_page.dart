@@ -678,17 +678,16 @@ class _PlayerPenalties extends ConsumerWidget {
 
 // ───────────────────────── Destacados ─────────────────────────
 
-/// Mazo favorito, mejor mazo, rival más difícil y "víctima" favorita (con
-/// un mínimo de partidas para que no salga por una sola).
+/// Mazo favorito, mejor mazo, rival más difícil y "víctima" favorita. Mejor
+/// y peor por el winrate ajustado a las partidas jugadas
+/// (`RankingScore.adjustedWinrate`): un 70 % en 10 partidas no supera a un
+/// 60 % en 100.
 class _ProfileHighlights extends StatelessWidget {
   const _ProfileHighlights({required this.decks, required this.rivals, required this.onDeck});
 
   final List<DeckUsage> decks;
   final List<HeadToHead> rivals;
   final ValueChanged<String> onDeck;
-
-  static const _minDeckGames = 3;
-  static const _minRivalGames = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -697,28 +696,24 @@ class _ProfileHighlights extends StatelessWidget {
     final favorite = played.isEmpty
         ? null
         : (played.toList()..sort((a, b) => b.played.compareTo(a.played))).first;
-    final enough = played.where((d) => d.played >= _minDeckGames).toList()
-      ..sort((a, b) {
-        final c = b.winrate.compareTo(a.winrate);
-        return c != 0 ? c : b.played.compareTo(a.played);
-      });
-    final best = enough.isEmpty ? null : enough.first;
-    final faced = rivals.where((r) => r.played >= _minRivalGames).toList();
+    // Mayor winrate ajustado primero; a igualdad, más partidas.
+    int best(double a, int ga, double b, int gb) {
+      final c = b.compareTo(a);
+      return c != 0 ? c : gb.compareTo(ga);
+    }
+
+    final bestDeck = played.isEmpty
+        ? null
+        : (played.toList()..sort((a, b) => best(a.adjustedWinrate, a.played, b.adjustedWinrate, b.played)))
+            .first;
+    final faced = rivals.where((r) => r.played > 0).toList();
     final toughest = faced.isEmpty
         ? null
-        : (faced.toList()
-              ..sort((a, b) {
-                final c = a.winrate.compareTo(b.winrate);
-                return c != 0 ? c : b.played.compareTo(a.played);
-              }))
+        : (faced.toList()..sort((a, b) => best(-a.adjustedWinrate, a.played, -b.adjustedWinrate, b.played)))
             .first;
     final victim = faced.isEmpty
         ? null
-        : (faced.toList()
-              ..sort((a, b) {
-                final c = b.winrate.compareTo(a.winrate);
-                return c != 0 ? c : b.played.compareTo(a.played);
-              }))
+        : (faced.toList()..sort((a, b) => best(a.adjustedWinrate, a.played, b.adjustedWinrate, b.played)))
             .first;
 
     Widget tile(IconData icon, Color color, String title, String name, String detail,
@@ -739,10 +734,10 @@ class _ProfileHighlights extends StatelessWidget {
       if (favorite != null)
         tile(Icons.favorite_border, AppColors.neon, 'Mazo más jugado', favorite.deck,
             '${favorite.played} PJ', onTap: () => onDeck(favorite.deck)),
-      if (best != null && best.deck != favorite?.deck)
-        tile(Icons.emoji_events_outlined, AppColors.win, 'Mejor mazo', best.deck,
-            '${best.wins}-${best.losses}-${best.draws} · ${pct(best.winrate)}',
-            onTap: () => onDeck(best.deck)),
+      if (bestDeck != null)
+        tile(Icons.emoji_events_outlined, AppColors.win, 'Mejor mazo', bestDeck.deck,
+            '${bestDeck.wins}-${bestDeck.losses}-${bestDeck.draws} · ${pct(bestDeck.winrate)}',
+            onTap: () => onDeck(bestDeck.deck)),
       if (toughest != null && toughest.wins < toughest.losses)
         tile(Icons.shield_outlined, AppColors.loss, 'Rival más difícil', toughest.name,
             '${toughest.wins}-${toughest.losses}-${toughest.draws}',
@@ -760,6 +755,14 @@ class _ProfileHighlights extends StatelessWidget {
         NeonCard(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Column(children: items),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Text(
+            'Mejor mazo, rival más difícil y a quién le gana más: por el winrate ajustado a las partidas '
+            'jugadas (se suman 20 partidas al 50 %), así un 70 % en 10 partidas no supera a un 60 % en 100.',
+            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+          ),
         ),
       ],
     );

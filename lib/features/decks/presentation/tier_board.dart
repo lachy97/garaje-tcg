@@ -481,8 +481,8 @@ class TierListPoster extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${decks.length} mazos · Tier según la puntuación (puntos, mejor resultado, winrate '
-                  'y conversión a Top Cut) respecto al mejor mazo · En cada fila, ordenados por puesto.',
+                  '${decks.length} mazos · Tier según los puntos de ranking respecto al mejor mazo · '
+                  'En cada fila, ordenados por puesto (puntos y, a igualdad, Tops, winrate y uso).',
                   style: const TextStyle(fontSize: 14, color: muted),
                 ),
               ),

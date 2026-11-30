@@ -145,7 +145,7 @@ class _RankingViewState extends ConsumerState<RankingView> {
                     : RankingTable(
                         rows: shown,
                         meId: ref.watch(permissionsProvider).playerId,
-                        // Con la puntuación nueva: su desglose; si no (ranking
+                        // Con el desempate: su desglose; si no (ranking
                         // importado), su ficha.
                         onTap: list.first.score == null
                             ? null
@@ -159,13 +159,12 @@ class _RankingViewState extends ConsumerState<RankingView> {
                       ? 'Ranking final oficial (por puntos). En verde, los 8 primeros; en amarillo, tú. '
                           'Mazo = el último que jugó. Desempates: puntos → mejor posición → winrate → '
                           'menos torneos. PJ = partidas jugadas (sin BYE).'
-                      : 'Orden: primero los puntos de los torneos (Pts); a igualdad de puntos, la puntuación '
-                          '(Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + conversión a '
-                          'Top Cut ajustada 15 %, cada uno de 0 a 100). El winrate (empate = media victoria) '
-                          'y la conversión se acercan a lo normal con pocas partidas o torneos. '
-                          'Toca un jugador para ver su desglose. '
-                          'Después: campeonatos → winrate ajustado → conversión ajustada. '
-                          'Tops = Top Cuts; Conv. = Top Cuts ÷ torneos con Top Cut. En amarillo, tú. '
+                      : 'Orden: primero los puntos de los torneos (Pts). A igualdad de puntos, el desempate '
+                          '(Desemp. = Tops 40 % + winrate ajustado 35 % + torneos 25 %, cada uno de 0 a 100 '
+                          'respecto al mejor de la tabla). Tops = veces en el Top Cut. El winrate ajustado '
+                          '(empate = media victoria) suma 20 partidas al 50 %: con pocas partidas cuenta menos. '
+                          'Toca un jugador para ver su desglose. Después: Tops → winrate ajustado → torneos. '
+                          'Mejor, PJ, V/D/E, WR% y Conv. son informativos. En amarillo, tú. '
                           'Desliza la tabla para ver todas las columnas.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
@@ -196,9 +195,9 @@ class _GlobalInfo extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Text(
-        'Ranking global: puntuación con los puntos, partidas y torneos de todas las temporadas '
-        '(mejor posición = la mejor de todas). Las temporadas importadas (T1–T3 2026) no tienen '
-        'torneos: no cuentan para la conversión a Top Cut.',
+        'Ranking global: puntos, partidas, torneos y Tops de todas las temporadas (mejor posición = '
+        'la mejor de todas). De las temporadas importadas (T1–T3 2026), sin torneos, se cuenta 1 Top '
+        'si su mejor puesto fue un Top; no cuentan para la conversión a Top Cut.',
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
       ),
@@ -275,15 +274,15 @@ class _MyPlace extends ConsumerWidget {
     final i = rows.indexWhere((r) => r.playerId == pid);
     final String text;
     if (i >= 0 && rows[i].score != null) {
-      // Puesto, puntos (lo principal) y puntuación; lo que le falta.
+      // Puesto, puntos (lo principal) y desempate; lo que le falta.
       final me = rows[i];
       final place = me.rank > 0 ? me.rank : i + 1;
-      final mine = '${me.points} pts (puntuación ${fmt2(me.score!.total)})';
+      final mine = '${me.points} pts (desempate ${fmt2(me.score!.total)})';
       String gap(RankingRow other) {
         final d = other.points - me.points;
         return d > 0
             ? '$d pts'
-            : '${fmt2(RankingScore.round2(other.score!.total) - RankingScore.round2(me.score!.total))} de puntuación';
+            : '${fmt2(RankingScore.round2(other.score!.total) - RankingScore.round2(me.score!.total))} de desempate';
       }
 
       if (place == 1) {

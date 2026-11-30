@@ -1,39 +1,39 @@
 import 'dart:math';
 
-/// Puntuación del ranking de jugadores (desde el 26/11/2026). Dart puro, sin
+/// Ranking de jugadores y tier list (desde el 30/11/2026). Dart puro, sin
 /// base de datos: se prueba en `test/ranking_score_test.dart`.
 ///
-/// RANKING = P × 0,50 + M × 0,15 + WR_ajustado × 0,20 + TC_ajustado × 0,15
+/// **Orden**: primero los puntos de ranking (PT, la escala de siempre de
+/// `points_scale_entries`). A igualdad de puntos decide el **desempate**:
 ///
-/// Los cuatro componentes van de 0 a 100:
-/// - **P**: puntos de ranking del jugador ÷ los del que más tiene × 100.
-/// - **M**: mejor resultado (1º 100, 2º 80, 3º 65, 4º 50, Top 8 35,
-///   Top 16 20, Top 32 10, sin Top Cut 0).
-/// - **WR ajustado**: winrate (empate = media victoria) acercado al 50 % según
-///   la confianza de la muestra (30 partidas y 5 torneos = confianza total).
-/// - **TC ajustado**: conversión a Top Cut acercada a la esperada (plazas ÷
-///   participantes de cada torneo) según la confianza (5 torneos).
+///   DESEMPATE = Tops × 0,40 + WR × 0,35 + Torneos × 0,25
 ///
-/// Los puntos de cada torneo son los de siempre (`points_scale_entries`): no
-/// se cambian ni se añaden.
+/// Cada componente va de 0 a 100 respecto al mejor de la clasificación:
+/// - **Tops**: veces que entró a un Top Cut ÷ las del que más tiene × 100.
+/// - **WR**: winrate ajustado ÷ el mejor winrate ajustado × 100.
+/// - **Torneos**: torneos jugados ÷ los del que más jugó × 100.
+///
+/// **Winrate ajustado** (también para el mejor mazo, el rival más difícil…):
+/// (victorias + ½ empates + 10) ÷ (partidas + 20) × 100. Es sumarle 20
+/// partidas "imaginarias" al 50 %: con pocas partidas se queda cerca del
+/// 50 %, con muchas se acerca al real. Así un 70 % en 10 partidas (56,7)
+/// no supera a un 60 % en 100 (58,3).
+///
+/// El resto de datos de la tabla (mejor puesto, conversión…) es informativo.
 class RankingScore {
   RankingScore._();
 
-  /// Pesos de cada componente.
-  static const wPoints = 0.50;
-  static const wBest = 0.15;
-  static const wWinrate = 0.20;
-  static const wTopCut = 0.15;
+  /// Pesos del desempate.
+  static const wTops = 0.40;
+  static const wWinrate = 0.35;
+  static const wTournaments = 0.25;
 
-  /// Muestra de referencia del winrate (confianza total).
-  static const refGames = 30;
-  static const refTournaments = 5;
-
-  /// Torneos con Top Cut para confiar del todo en la conversión.
-  static const refTopCutTournaments = 5;
+  /// Partidas "imaginarias" al 50 % que se suman al winrate.
+  static const priorGames = 20;
 
   /// Puntuación del mejor resultado en un torneo: [position] final y
   /// [topCutSize] del torneo (0 = sin Top Cut). Fuera del Top Cut, 0.
+  /// Informativo (se guarda en las fotos de temporada).
   static int bestScoreFor(int position, int topCutSize) {
     if (topCutSize <= 0 || position <= 0 || position > topCutSize) return 0;
     return switch (position) {
@@ -58,25 +58,16 @@ class RankingScore {
     return 0;
   }
 
-  /// P: puntos sobre los del que más tiene (0 si nadie tiene puntos).
-  static double pointsComponent(int points, int maxPoints) =>
-      maxPoints <= 0 || points <= 0 ? 0 : points / maxPoints * 100;
-
   /// Winrate real en %: (victorias + ½ empates) ÷ partidas. null sin partidas.
   static double? winrate(int wins, int draws, int games) => games <= 0 ? null : (wins + 0.5 * draws) / games * 100;
 
-  /// Confianza del winrate: MIN(1, √((partidas/30) × (torneos/5))).
-  static double winrateConfidence(int games, int tournaments) {
-    if (games <= 0 || tournaments <= 0) return 0;
-    return min(1, sqrt((games / refGames) * (tournaments / refTournaments)));
-  }
+  /// Winrate ajustado a la cantidad de partidas (en %). Sin partidas, 50.
+  static double adjustedWinrate(int wins, int draws, int games) =>
+      (wins + 0.5 * draws + priorGames / 2) / (max(0, games) + priorGames) * 100;
 
-  /// Winrate ajustado: 50 + (WR − 50) × confianza. Sin partidas, 50.
-  static double adjustedWinrate(int wins, int draws, int games, int tournaments) {
-    final wr = winrate(wins, draws, games);
-    if (wr == null) return 50;
-    return 50 + (wr - 50) * winrateConfidence(games, tournaments);
-  }
+  /// [value] respecto al máximo de la clasificación (0–100).
+  static double relative(num value, num maxValue) =>
+      maxValue <= 0 || value <= 0 ? 0 : min(100, value / maxValue * 100);
 
   /// Conversión real en %: Top Cuts ÷ torneos con Top Cut. Sin torneos, 0.
   static double conversion(int topCuts, int tcTournaments) =>
@@ -88,24 +79,33 @@ class RankingScore {
     return min(topCutSize, participants) / participants * 100;
   }
 
-  /// Confianza de la conversión: MIN(1, torneos/5).
-  static double topCutConfidence(int tcTournaments) =>
-      tcTournaments <= 0 ? 0 : min(1, tcTournaments / refTopCutTournaments);
-
-  /// Conversión ajustada: Base + (Conversión − Base) × confianza, con Base =
-  /// la media de lo esperado en sus torneos ([baseSum] ÷ torneos). Sin
-  /// torneos con Top Cut, 0.
-  static double adjustedConversion(int topCuts, int tcTournaments, double baseSum) {
-    if (tcTournaments <= 0) return 0;
-    final base = baseSum / tcTournaments;
-    return base + (conversion(topCuts, tcTournaments) - base) * topCutConfidence(tcTournaments);
-  }
-
-  static double total(double p, double m, double wr, double tc) =>
-      p * wPoints + m * wBest + wr * wWinrate + tc * wTopCut;
+  static double total(double tops, double wr, double tournaments) =>
+      tops * wTops + wr * wWinrate + tournaments * wTournaments;
 
   /// Redondeo a 2 decimales (lo que se ve y lo que decide un empate).
   static double round2(double v) => (v * 100).roundToDouble() / 100;
+
+  /// Compara dos registros por el winrate ajustado (mayor primero); a
+  /// igualdad, más partidas primero.
+  static int compareWinrate(int w1, int d1, int g1, int w2, int d2, int g2) {
+    final c = adjustedWinrate(w2, d2, g2).compareTo(adjustedWinrate(w1, d1, g1));
+    return c != 0 ? c : g2.compareTo(g1);
+  }
+}
+
+/// Máximos de una clasificación (para pasar cada componente a 0–100).
+class RankingMax {
+  const RankingMax({this.tops = 0, this.winrate = 0, this.tournaments = 0});
+
+  final int tops;
+  final double winrate;
+  final int tournaments;
+
+  RankingMax include({required int tops, required double winrate, required int tournaments}) => RankingMax(
+        tops: tops > this.tops ? tops : this.tops,
+        winrate: winrate > this.winrate ? winrate : this.winrate,
+        tournaments: tournaments > this.tournaments ? tournaments : this.tournaments,
+      );
 }
 
 /// Una participación en un torneo terminado (inscripción válida y fila en
@@ -158,38 +158,66 @@ class RankingEntry {
   int get bestScore => RankingScore.bestScoreFor(position, topCutSize);
 }
 
-/// Desglose de la puntuación de un jugador (todo de 0 a 100, salvo total).
+/// Desglose del desempate de un jugador o de un mazo.
 class RankingComponents {
   const RankingComponents({
-    required this.points,
-    required this.best,
+    required this.tops,
+    required this.tournaments,
+    required this.games,
     required this.winrate,
-    required this.winrateConfidence,
     required this.adjustedWinrate,
     required this.conversion,
-    required this.expectedConversion,
-    required this.topCutConfidence,
-    required this.adjustedConversion,
-    required this.total,
+    required this.topsScore,
+    required this.winrateScore,
+    required this.tournamentsScore,
+    required this.max,
   });
 
-  /// P.
-  final double points;
+  /// Calcula el desglose con los máximos [max] de la clasificación.
+  factory RankingComponents.of({
+    required int tops,
+    required int tournaments,
+    required int wins,
+    required int draws,
+    required int games,
+    required int tcTournaments,
+    required RankingMax max,
+  }) {
+    final wr = RankingScore.adjustedWinrate(wins, draws, games);
+    return RankingComponents(
+      tops: tops,
+      tournaments: tournaments,
+      games: games,
+      winrate: RankingScore.winrate(wins, draws, games),
+      adjustedWinrate: wr,
+      conversion: RankingScore.conversion(tops, tcTournaments),
+      topsScore: RankingScore.relative(tops, max.tops),
+      winrateScore: RankingScore.relative(wr, max.winrate),
+      tournamentsScore: RankingScore.relative(tournaments, max.tournaments),
+      max: max,
+    );
+  }
 
-  /// M.
-  final int best;
+  /// Datos de base: Top Cuts, torneos (o inscripciones) y partidas.
+  final int tops;
+  final int tournaments;
+  final int games;
 
-  /// Winrate real (null sin partidas).
+  /// Winrate real (null sin partidas) y ajustado, en %.
   final double? winrate;
-  final double winrateConfidence;
   final double adjustedWinrate;
 
-  /// Conversión real, esperada (Base_TC) y confianza.
+  /// Conversión real a Top Cut (informativa).
   final double conversion;
-  final double expectedConversion;
-  final double topCutConfidence;
-  final double adjustedConversion;
 
-  /// Puntuación final (sin redondear; se muestra con 2 decimales).
-  final double total;
+  /// Componentes de 0 a 100.
+  final double topsScore;
+  final double winrateScore;
+  final double tournamentsScore;
+
+  /// Máximos de la clasificación.
+  final RankingMax max;
+
+  /// Desempate (sin redondear; se muestra con 2 decimales).
+  double get total => RankingScore.total(topsScore, winrateScore, tournamentsScore);
 }

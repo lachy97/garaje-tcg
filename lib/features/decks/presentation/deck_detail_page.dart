@@ -134,8 +134,9 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
                           padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
                           child: Text(
                             'Winrate = victorias ÷ partidas (los empates cuentan como no '
-                            'ganadas). Sin espejos. Mejor y peor: con al menos '
-                            '${DeckProfile.minGames} partidas.',
+                            'ganadas). Sin espejos. Mejor y peor: por el winrate ajustado a las '
+                            'partidas jugadas (se suman 20 partidas al 50 %), así un 70 % en 10 '
+                            'partidas no supera a un 60 % en 100.',
                             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                           ),
                         ),
@@ -603,8 +604,8 @@ class _Header extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              stat('Puntuación', deck.breakdown == null ? '—' : fmt2(deck.breakdown!.total)),
               stat('Puntos', '${deck.points}'),
+              stat('Desempate', deck.breakdown == null ? '—' : fmt2(deck.breakdown!.total)),
               stat('Presencia', pct(deck.presence)),
               stat('Conversión', deck.tcEntries == 0 ? '—' : pct(deck.conversion)),
             ],
@@ -626,18 +627,16 @@ class _Header extends StatelessWidget {
             '${deck.mirrors == 0 ? '' : ' · ${deck.mirrors} espejo(s)'}',
             style: TextStyle(color: AppColors.textSecondary),
           ),
-          // Desglose de la puntuación (las mismas fórmulas que el ranking).
+          // Desglose del desempate (el mismo que el ranking de jugadores).
           if (deck.breakdown != null) ...[
             const SizedBox(height: 12),
+            Text('Orden: puntos y, a igualdad, el desempate:',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+            const SizedBox(height: 6),
             ScoreBreakdown(
               s: deck.breakdown!,
-              pointsDetail: '${deck.points} pts de ranking ganados con el mazo · el mejor mazo vale 100',
-              bestText: deck.bestPosition == null ? '—' : '${deck.bestPosition}º',
-              games: deck.played,
-              tournaments: deck.entries,
               tournamentsWord: ('inscripción', 'inscripciones'),
-              topCuts: deck.topCuts,
-              tcTournaments: deck.tcEntries,
+              who: 'de la tier list',
             ),
           ],
         ],

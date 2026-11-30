@@ -1,6 +1,7 @@
 import '../../../core/db/enums.dart';
 import '../../../core/utils/season_utils.dart';
 import '../../tournaments/domain/game_score.dart';
+import '../../ranking/domain/ranking_score.dart';
 
 /// Resultado de un match visto desde el jugador del perfil.
 enum Outcome { win, loss, draw, pending, bye }
@@ -74,6 +75,10 @@ class DeckUsage {
 
   int get played => wins + losses + draws;
   double get winrate => played == 0 ? 0 : wins / played;
+
+  /// Winrate ajustado a la cantidad de partidas (en %, ver
+  /// `RankingScore.adjustedWinrate`): ordena mejor y peor.
+  double get adjustedWinrate => RankingScore.adjustedWinrate(wins, draws, played);
 }
 
 /// Cara a cara contra un rival: todas las partidas jugadas contra él
@@ -90,6 +95,10 @@ class HeadToHead {
 
   int get played => wins + losses + draws;
   double get winrate => played == 0 ? 0 : wins / played;
+
+  /// Winrate ajustado a la cantidad de partidas (en %, ver
+  /// `RankingScore.adjustedWinrate`): ordena mejor y peor.
+  double get adjustedWinrate => RankingScore.adjustedWinrate(wins, draws, played);
 }
 
 class ProfileTotals {
@@ -111,6 +120,10 @@ class ProfileTotals {
 
   int get played => wins + losses + draws;
   double get winrate => played == 0 ? 0 : wins / played;
+
+  /// Winrate ajustado a la cantidad de partidas (en %, ver
+  /// `RankingScore.adjustedWinrate`): ordena mejor y peor.
+  double get adjustedWinrate => RankingScore.adjustedWinrate(wins, draws, played);
 }
 
 /// Todo lo que muestra el perfil. Se construye en Dart puro a partir de las

@@ -1,5 +1,6 @@
 import '../../../core/db/enums.dart';
 import 'deck_stats.dart';
+import '../../ranking/domain/ranking_score.dart';
 
 /// Resultado de un mazo contra otro (desde el mazo de la fila).
 class MatchupRecord {
@@ -11,6 +12,10 @@ class MatchupRecord {
 
   /// Victorias ÷ partidas (los empates cuentan como partida no ganada).
   double get winrate => played == 0 ? 0 : wins / played;
+
+  /// Winrate ajustado a la cantidad de partidas (en %, ver
+  /// `RankingScore.adjustedWinrate`): ordena mejor y peor.
+  double get adjustedWinrate => RankingScore.adjustedWinrate(wins, draws, played);
 
   @override
   String toString() => draws == 0 ? '$wins-$losses' : '$wins-$losses-$draws';

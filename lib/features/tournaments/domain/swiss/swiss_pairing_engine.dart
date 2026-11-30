@@ -1,8 +1,7 @@
 import 'dart:math';
 
-import '../../../../core/db/enums.dart';
 import '../models.dart';
-import '../tournament_rules.dart';
+import 'standings_calculator.dart';
 
 class PairingOutcome {
   const PairingOutcome(this.pairings, {this.rematches = 0});
@@ -17,12 +16,14 @@ class PairingOutcome {
 /// Motor de pairings Swiss.
 ///
 /// 1. Ronda 1: orden aleatorio.
-/// 2. Rondas siguientes: por puntos (desc); dentro del mismo grupo de puntos,
-///    orden aleatorio (así no siempre se cruzan los mismos).
-/// 3. Número impar: BYE al jugador de menor puntuación que aún no tuvo BYE.
-/// 4. Backtracking: cada jugador se enfrenta al rival más cercano en la tabla
-///    con quien no haya jugado. Si no hay solución sin repetir rivales,
-///    se aplica un emparejamiento que minimiza repeticiones.
+/// 2. Rondas siguientes (desde el 30/11/2026): por la tabla de clasificación
+///    (puntos → OMW% → OOMW% → GW%, la de [StandingsCalculator]): 1 vs 2,
+///    3 vs 4, 5 vs 6…
+/// 3. Número impar: BYE al jugador más bajo de la tabla que aún no tuvo BYE.
+/// 4. Sin revanchas: si a uno le toca un rival con el que ya jugó, se
+///    empareja con el siguiente de la tabla con quien no haya jugado
+///    (backtracking). Solo si es imposible evitarlo se repite rival, lo
+///    menos posible.
 class SwissPairingEngine {
   SwissPairingEngine({Random? random, this.maxSteps = 50000})
       : _random = random ?? Random();
@@ -43,35 +44,32 @@ class SwissPairingEngine {
       throw const TournamentException('Se necesitan al menos 2 jugadores activos');
     }
 
-    // Historial: rivales previos, BYEs y puntos
+    // Historial: rivales previos y BYEs
     final opponents = {for (final id in active) id: <String>{}};
     final hadBye = <String>{};
-    final points = {for (final id in active) id: 0};
     for (final m in previous) {
       if (m.isBye) {
         hadBye.add(m.player1Id);
-        if (m.result.isReported) _add(points, m.player1Id, TournamentRules.winPoints);
         continue;
       }
       opponents[m.player1Id]?.add(m.player2Id!);
       opponents[m.player2Id!]?.add(m.player1Id);
-      switch (m.result) {
-        case MatchResult.p1Win:
-          _add(points, m.player1Id, TournamentRules.winPoints);
-        case MatchResult.p2Win:
-          _add(points, m.player2Id!, TournamentRules.winPoints);
-        case MatchResult.draw:
-          _add(points, m.player1Id, TournamentRules.drawPoints);
-          _add(points, m.player2Id!, TournamentRules.drawPoints);
-        case MatchResult.pending:
-        case MatchResult.doubleLoss:
-          break;
-      }
     }
 
-    // Orden: aleatorio y luego estable por puntos => aleatorio dentro de cada grupo
-    final order = [...active]..shuffle(_random);
-    _stableSortBy(order, (id) => -points[id]!);
+    // Orden: ronda 1 (o sin resultados aún) al azar; después, la tabla de
+    // clasificación (1, 2, 3…), así se cruzan 1 vs 2, 3 vs 4…
+    final List<String> order;
+    if (round <= 1 || !previous.any((m) => m.result.isReported)) {
+      order = [...active]..shuffle(_random);
+    } else {
+      final activeSet = active.toSet();
+      order = [
+        for (final s in StandingsCalculator.compute(players: players, matches: previous))
+          if (activeSet.contains(s.playerId)) s.playerId,
+      ];
+      // Por si alguien no saliera en la tabla (no debería), al final.
+      order.addAll(active.where((id) => !order.contains(id)));
+    }
 
     String? byePlayer;
     List<(String, String)>? pairs;
@@ -252,22 +250,6 @@ class SwissPairingEngine {
       pairs.add((a, pool.removeAt(idx)));
     }
     return (pairs, rematches);
-  }
-
-  static void _add(Map<String, int> m, String id, int v) {
-    if (m.containsKey(id)) m[id] = m[id]! + v;
-  }
-
-  /// Ordenación estable (List.sort de Dart no garantiza estabilidad).
-  static void _stableSortBy(List<String> list, int Function(String) key) {
-    final indexed = [for (var i = 0; i < list.length; i++) (i, list[i])];
-    indexed.sort((x, y) {
-      final c = key(x.$2).compareTo(key(y.$2));
-      return c != 0 ? c : x.$1.compareTo(y.$1);
-    });
-    for (var i = 0; i < list.length; i++) {
-      list[i] = indexed[i].$2;
-    }
   }
 }
 

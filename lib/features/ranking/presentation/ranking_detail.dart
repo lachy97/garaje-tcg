@@ -20,8 +20,9 @@ final rankingEntriesProvider =
   return ref.watch(rankingDaoProvider).rankingEntries(seasonId: seasonId, playerId: playerId);
 });
 
-/// Desglose de la puntuación de [row]: los cuatro componentes, sus torneos
-/// (puntos, puesto, V-D-E) y cómo evolucionan su winrate y su conversión.
+/// Desglose de [row]: sus puntos, el desempate (Tops, winrate ajustado y
+/// torneos), sus torneos (puntos, puesto, V-D-E) y cómo evolucionan su
+/// winrate ajustado y su conversión.
 /// [seasonId] null = ranking global. [total] = jugadores de la clasificación.
 Future<void> showRankingDetail(BuildContext context, RankingRow row, {String? seasonId, required int total}) =>
     showModalBottomSheet<void>(
@@ -50,7 +51,7 @@ class _RankingDetail extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
       children: [
-        // Cabecera: puesto, nombre y puntuación.
+        // Cabecera: puesto, nombre, puntos y desempate.
         Row(
           children: [
             CircleAvatar(
@@ -76,13 +77,14 @@ class _RankingDetail extends ConsumerWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(fmt2(s.total),
+                Text('${row.points}',
                     style: TextStyle(
                         fontSize: 28,
                         fontWeight: FontWeight.w900,
                         color: AppColors.neon,
                         shadows: AppColors.textGlow(blur: 10))),
-                Text('PUNTUACIÓN', style: TextStyle(fontSize: 11, letterSpacing: 1, color: AppColors.textSecondary)),
+                Text('PUNTOS · desemp. ${fmt2(s.total)}',
+                    style: TextStyle(fontSize: 11, letterSpacing: 1, color: AppColors.textSecondary)),
               ],
             ),
           ],
@@ -92,24 +94,15 @@ class _RankingDetail extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _Chip('${row.points}', 'puntos'),
             _Chip('${row.titles}', row.titles == 1 ? 'campeonato' : 'campeonatos'),
-            _Chip('${row.topCuts}', row.topCuts == 1 ? 'Top Cut' : 'Top Cuts'),
+            _Chip('${row.tops}', row.tops == 1 ? 'Top Cut' : 'Top Cuts'),
             _Chip('${row.tournaments}', row.tournaments == 1 ? 'torneo' : 'torneos'),
             _Chip('${row.wins}-${row.losses}-${row.draws}', 'V-D-E'),
             _Chip(row.bestText, 'mejor puesto'),
           ],
         ),
-        const SectionLabel('Cómo se calcula'),
-        ScoreBreakdown(
-          s: s,
-          pointsDetail: '${row.points} pts · el máximo de la clasificación vale 100',
-          bestText: row.bestText,
-          games: row.played,
-          tournaments: row.tournaments,
-          topCuts: row.topCuts,
-          tcTournaments: row.tcTournaments,
-        ),
+        const SectionLabel('Desempate (a igualdad de puntos)'),
+        ScoreBreakdown(s: s),
         AsyncView(
           value: entries,
           builder: (list) => _History(row: row, entries: list, global: seasonId == null),
@@ -128,78 +121,59 @@ class _RankingDetail extends ConsumerWidget {
   }
 }
 
-/// Los cuatro componentes de una puntuación (jugador o mazo), con su peso,
-/// lo que aporta cada uno y la cuenta completa.
+/// El desempate de un jugador o de un mazo: sus tres componentes (Tops,
+/// winrate ajustado y torneos), con su peso, lo que aporta cada uno y la
+/// cuenta completa.
 class ScoreBreakdown extends StatelessWidget {
   const ScoreBreakdown({
     super.key,
     required this.s,
-    required this.pointsDetail,
-    required this.bestText,
-    required this.games,
-    required this.tournaments,
-    required this.topCuts,
-    required this.tcTournaments,
     this.tournamentsWord = ('torneo', 'torneos'),
+    this.who = 'de la clasificación',
   });
 
   final RankingComponents s;
-  final String pointsDetail;
-  final String bestText;
-  final int games;
-  final int tournaments;
-  final int topCuts;
-  final int tcTournaments;
 
-  /// Singular y plural de lo que cuenta la confianza (torneos o
-  /// inscripciones).
+  /// Singular y plural de lo que cuenta (torneos o inscripciones).
   final (String, String) tournamentsWord;
+
+  /// "de la clasificación" / "de la tier list": con quién se compara.
+  final String who;
 
   @override
   Widget build(BuildContext context) {
     String n(int v, (String, String) w) => '$v ${v == 1 ? w.$1 : w.$2}';
-    String two(double v) => v.toStringAsFixed(2).replaceAll('.', ',');
+    final m = s.max;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _Component(
-          label: 'Puntos acumulados',
-          weight: RankingScore.wPoints,
-          value: s.points,
-          detail: pointsDetail,
-        ),
-        _Component(
-          label: 'Mejor posición',
-          weight: RankingScore.wBest,
-          value: s.best.toDouble(),
-          detail: 'Mejor resultado: $bestText (1º 100 · 2º 80 · 3º 65 · 4º 50 · Top 8 35 · Top 16 20 · '
-              'fuera del Top Cut 0)',
+          label: 'Tops',
+          weight: RankingScore.wTops,
+          value: s.topsScore,
+          detail: '${n(s.tops, ('vez', 'veces'))} en el Top Cut · el máximo $who (${m.tops}) vale 100',
         ),
         _Component(
           label: 'Winrate ajustado',
           weight: RankingScore.wWinrate,
-          value: s.adjustedWinrate,
+          value: s.winrateScore,
           detail: s.winrate == null
-              ? 'Sin partidas: 50 (neutral)'
-              : 'Real ${pct(s.winrate, decimals: 1)} en ${n(games, ('partida', 'partidas'))} y '
-                  '${n(tournaments, tournamentsWord)} · confianza ${two(s.winrateConfidence)} '
-                  '(total con 30 partidas y 5 ${tournamentsWord.$2})',
+              ? 'Sin partidas: 50 % · el mejor $who (${pct(m.winrate, decimals: 1)}) vale 100'
+              : 'Real ${pct(s.winrate, decimals: 1)} en ${n(s.games, ('partida', 'partidas'))} → ajustado '
+                  '${pct(s.adjustedWinrate, decimals: 1)} (se suman 20 partidas al 50 %: con pocas partidas '
+                  'cuenta menos) · el mejor $who (${pct(m.winrate, decimals: 1)}) vale 100',
         ),
         _Component(
-          label: 'Conversión a Top Cut ajustada',
-          weight: RankingScore.wTopCut,
-          value: s.adjustedConversion,
-          detail: tcTournaments == 0
-              ? 'Sin torneos con Top Cut: 0'
-              : '$topCuts de ${n(tcTournaments, tournamentsWord)} con Top Cut (${pct(s.conversion)}) · '
-                  'esperado ${pct(s.expectedConversion, decimals: 1)} · confianza ${two(s.topCutConfidence)} '
-                  '(total con 5)',
+          label: tournamentsWord.$2[0].toUpperCase() + tournamentsWord.$2.substring(1),
+          weight: RankingScore.wTournaments,
+          value: s.tournamentsScore,
+          detail: '${n(s.tournaments, tournamentsWord)} · el máximo $who (${m.tournaments}) vale 100',
         ),
         Padding(
           padding: const EdgeInsets.only(top: 4),
           child: Text(
-            'Puntuación = ${fmt2(s.points)} × 0,50 + ${s.best} × 0,15 + ${fmt2(s.adjustedWinrate)} × 0,20 + '
-            '${fmt2(s.adjustedConversion)} × 0,15 = ${fmt2(s.total)}',
+            'Desempate = ${fmt2(s.topsScore)} × 0,40 + ${fmt2(s.winrateScore)} × 0,35 + '
+            '${fmt2(s.tournamentsScore)} × 0,25 = ${fmt2(s.total)}',
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
         ),
@@ -288,8 +262,8 @@ class _History extends StatelessWidget {
       final r = acc.toRow();
       steps.add((
         e,
-        RankingScore.adjustedWinrate(r.wins, r.draws, r.played, r.tournaments),
-        r.tcTournaments == 0 ? null : RankingScore.adjustedConversion(r.topCuts, r.tcTournaments, r.expectedSum),
+        RankingScore.adjustedWinrate(r.wins, r.draws, r.played),
+        r.tcTournaments == 0 ? null : RankingScore.conversion(r.topCuts, r.tcTournaments),
       ));
     }
     // Lo que no sale de torneos de la app (temporadas importadas, en el global).
@@ -309,7 +283,7 @@ class _History extends StatelessWidget {
               children: [
                 _Legend(color: AppColors.neon, label: 'Winrate ajustado'),
                 const SizedBox(width: 16),
-                _Legend(color: AppColors.draw, label: 'Conversión ajustada'),
+                _Legend(color: AppColors.draw, label: 'Conversión a Top Cut'),
               ],
             ),
           ),
@@ -328,7 +302,7 @@ class _History extends StatelessWidget {
               NeonColumn('Pts', width: 46),
               NeonColumn('V-D-E', width: 62),
               NeonColumn('WR aj.', width: 60),
-              NeonColumn('Conv. aj.', width: 70),
+              NeonColumn('Conv.', width: 60),
             ],
             rows: [
               for (final (e, wr, tc) in steps.reversed)
@@ -356,15 +330,15 @@ class _History extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               'Además, de las temporadas importadas (T1–T3 2026, sin torneos): $importedPoints pts en '
-              '$importedTournaments torneos. Cuentan para los puntos, el winrate y la mejor posición, '
-              'no para la conversión a Top Cut.',
+              '$importedTournaments torneos. Cuentan para los puntos, el winrate, los torneos y la mejor '
+              'posición (y 1 Top si su mejor puesto fue un Top), no para la conversión a Top Cut.',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
             ),
           ),
         Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
-            'WR aj. y Conv. aj.: cómo quedaban después de cada torneo. Los torneos sin Top Cut (menos de 6 '
+            'WR aj. y Conv.: cómo quedaban después de cada torneo. Los torneos sin Top Cut (menos de 6 '
             'jugadores) no cuentan para la conversión.',
             style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
           ),
@@ -391,7 +365,7 @@ class _Legend extends StatelessWidget {
       );
 }
 
-/// Dos líneas de 0 a 100 %: winrate y conversión ajustados tras cada torneo.
+/// Dos líneas de 0 a 100 %: winrate ajustado y conversión tras cada torneo.
 class _EvolutionChart extends StatelessWidget {
   const _EvolutionChart({required this.steps});
 

@@ -22,6 +22,7 @@ class RankingRow {
     this.topCuts = 0,
     this.tcTournaments = 0,
     this.expectedSum = 0,
+    this.importedTops = 0,
     this.imported = false,
     this.score,
   });
@@ -53,7 +54,7 @@ class RankingRow {
   /// Torneos ganados (1.º).
   final int titles;
 
-  /// M: la mejor puntuación de resultado (100 = campeón… 0 = sin Top Cut).
+  /// Mejor resultado (100 = campeón… 0 = sin Top Cut). Informativo.
   final int bestScore;
 
   /// Top Cuts alcanzados y torneos con Top Cut disputados (los torneos sin
@@ -64,8 +65,15 @@ class RankingRow {
   /// Suma de la conversión esperada (Base_j) de esos torneos.
   final double expectedSum;
 
+  /// Top Cuts que se saben de temporadas importadas (en el global: 1 si su
+  /// mejor puesto fue un Top). No cuentan para la conversión.
+  final int importedTops;
+
+  /// Veces que entró a un Top Cut (las del desempate).
+  int get tops => topCuts + importedTops;
+
   /// Ranking importado (T1–T3 2026, antes de la app): sin torneos, así que
-  /// no lleva la puntuación nueva; vale el orden oficial por puntos.
+  /// no lleva desempate; vale el orden oficial por puntos.
   final bool imported;
 
   /// Puntuación y su desglose (null: ranking importado).
@@ -112,61 +120,61 @@ class RankingRow {
         topCuts: topCuts,
         tcTournaments: tcTournaments,
         expectedSum: expectedSum,
+        importedTops: importedTops,
         imported: imported,
         score: score ?? this.score,
       );
 
-  /// Componentes de la puntuación con [maxPoints] = PT del que más tiene en
-  /// esta clasificación.
-  RankingComponents components(int maxPoints) {
-    final p = RankingScore.pointsComponent(points, maxPoints);
-    final wr = RankingScore.adjustedWinrate(wins, draws, played, tournaments);
-    final tc = RankingScore.adjustedConversion(topCuts, tcTournaments, expectedSum);
-    return RankingComponents(
-      points: p,
-      best: bestScore,
-      winrate: winratePct,
-      winrateConfidence: RankingScore.winrateConfidence(played, tournaments),
-      adjustedWinrate: wr,
-      conversion: conversionPct,
-      expectedConversion: tcTournaments == 0 ? 0 : expectedSum / tcTournaments,
-      topCutConfidence: RankingScore.topCutConfidence(tcTournaments),
-      adjustedConversion: tc,
-      total: RankingScore.total(p, bestScore.toDouble(), wr, tc),
-    );
-  }
+  /// Desglose del desempate con los máximos [max] de la clasificación.
+  RankingComponents components(RankingMax max) => RankingComponents.of(
+        tops: tops,
+        tournaments: tournaments,
+        wins: wins,
+        draws: draws,
+        games: played,
+        tcTournaments: tcTournaments,
+        max: max,
+      );
 
-  /// Orden (29/11, decisión de Lachy): 1) más puntos de torneo; 2) mejor
-  /// puntuación de la fórmula (2 decimales); 3) más primeros lugares; 4) mejor
-  /// winrate ajustado; 5) mejor conversión ajustada. Último recurso: nombre.
+  /// Máximos de [rows] (Tops, winrate ajustado, torneos).
+  static RankingMax maxOf(Iterable<RankingRow> rows) => rows.fold(
+        const RankingMax(),
+        (m, r) => m.include(
+            tops: r.tops,
+            winrate: RankingScore.adjustedWinrate(r.wins, r.draws, r.played),
+            tournaments: r.tournaments),
+      );
+
+  /// Orden (30/11, decisión de Lachy): 1) más puntos de torneo; 2) mejor
+  /// desempate (Tops 40 % + WR ajustado 35 % + torneos 25 %, 2 decimales);
+  /// 3) más Tops; 4) mejor WR ajustado; 5) más torneos. Último: nombre.
   static int compareScore(RankingRow a, RankingRow b) {
     final sa = a.score!, sb = b.score!;
     int desc(double x, double y) => RankingScore.round2(y).compareTo(RankingScore.round2(x));
     if (a.points != b.points) return b.points.compareTo(a.points);
     final t = desc(sa.total, sb.total);
     if (t != 0) return t;
-    if (a.titles != b.titles) return b.titles.compareTo(a.titles);
+    if (a.tops != b.tops) return b.tops.compareTo(a.tops);
     final w = desc(sa.adjustedWinrate, sb.adjustedWinrate);
     if (w != 0) return w;
-    final c = desc(sa.adjustedConversion, sb.adjustedConversion);
-    if (c != 0) return c;
+    if (a.tournaments != b.tournaments) return b.tournaments.compareTo(a.tournaments);
     return a.nickname.toLowerCase().compareTo(b.nickname.toLowerCase());
   }
 
-  /// Puntúa (P respecto al que más puntos tiene en [rows]), ordena (puntos y
-  /// después puntuación, ver [compareScore]) y numera (1, 2, 3…).
+  /// Calcula el desempate (con los máximos de [rows]), ordena (puntos y
+  /// después desempate, ver [compareScore]) y numera (1, 2, 3…).
   static List<RankingRow> scoreAndRank(Iterable<RankingRow> rows) {
     final all = rows.toList();
-    final maxPoints = all.fold<int>(0, (m, r) => r.points > m ? r.points : m);
-    final scored = [for (final r in all) r.copyWith(score: r.components(maxPoints))]..sort(compareScore);
+    final max = maxOf(all);
+    final scored = [for (final r in all) r.copyWith(score: r.components(max))]..sort(compareScore);
     return [for (var i = 0; i < scored.length; i++) scored[i].copyWith(rank: i + 1)];
   }
 
   /// Puntúa sin cambiar el orden ni el puesto (foto de una temporada
   /// cerrada: el orden es el que quedó al cerrarla).
   static List<RankingRow> scoreOnly(List<RankingRow> rows) {
-    final maxPoints = rows.fold<int>(0, (m, r) => r.points > m ? r.points : m);
-    return [for (final r in rows) r.copyWith(score: r.components(maxPoints))];
+    final max = maxOf(rows);
+    return [for (final r in rows) r.copyWith(score: r.components(max))];
   }
 
   /// Orden antiguo (rankings importados): 1) puntos ↓, 2) mejor posición ↑,
@@ -194,7 +202,7 @@ class RankingAcc {
   final String playerId;
   String nickname;
   int points = 0, tournaments = 0, wins = 0, losses = 0, draws = 0, titles = 0;
-  int best = 0, bestScore = 0, topCuts = 0, tcTournaments = 0;
+  int best = 0, bestScore = 0, topCuts = 0, tcTournaments = 0, importedTops = 0;
 
   /// Partidas jugadas cuando alguna temporada importada trae su propio PJ.
   int? games;
@@ -220,8 +228,8 @@ class RankingAcc {
   }
 
   /// Suma una fila ya hecha (otra temporada, para el ranking global). Las
-  /// importadas no traen torneos: suman puntos, partidas, torneos y mejor
-  /// resultado, pero no la conversión a Top Cut.
+  /// importadas no traen torneos: suman puntos, partidas, torneos, mejor
+  /// resultado y 1 Top si su mejor puesto fue un Top, pero no la conversión.
   void addRow(RankingRow r) {
     points += r.points;
     tournaments += r.tournaments;
@@ -236,6 +244,8 @@ class RankingAcc {
     if (m > bestScore) bestScore = m;
     topCuts += r.topCuts;
     tcTournaments += r.tcTournaments;
+    // De una importada solo se sabe si llegó a algún Top (su mejor puesto).
+    importedTops += r.imported ? (m > 0 ? 1 : 0) : r.importedTops;
     expectedSum += r.expectedSum;
     // Las temporadas llegan en orden: se queda el último mazo conocido.
     if (r.lastDeck != null) lastDeck = r.lastDeck;
@@ -266,5 +276,6 @@ class RankingAcc {
         topCuts: topCuts,
         tcTournaments: tcTournaments,
         expectedSum: expectedSum,
+        importedTops: importedTops,
       );
 }

@@ -1,5 +1,6 @@
 import '../../../core/db/enums.dart';
 import 'deck_matchups.dart';
+import '../../ranking/domain/ranking_score.dart';
 
 /// Una partida en la que se jugó el mazo, vista desde el lado del mazo.
 /// En un espejo hay dos filas (una por cada piloto).
@@ -54,6 +55,10 @@ class Record3 {
 
   int get played => wins + losses + draws;
   double get winrate => played == 0 ? 0 : wins / played;
+
+  /// Winrate ajustado a la cantidad de partidas (en %, ver
+  /// `RankingScore.adjustedWinrate`): ordena mejor y peor.
+  double get adjustedWinrate => RankingScore.adjustedWinrate(wins, draws, played);
 
   void add(String outcome) {
     switch (outcome) {
@@ -124,9 +129,6 @@ class DeckProfile {
     required this.vsDeckNames,
   });
 
-  /// Partidas mínimas para el mejor y el peor piloto.
-  static const minGames = 3;
-
   final String deckId;
 
   /// Partidas del mazo (del más reciente al más antiguo).
@@ -154,48 +156,50 @@ class DeckProfile {
   int get tops => pilots.fold(0, (s, p) => s + p.tops);
   int get titles => pilots.fold(0, (s, p) => s + p.titles);
 
-  /// Pilotos que cuentan para mejor/peor (con [minGames] partidas o, si
-  /// nadie llega, todos los que jugaron).
-  List<DeckPilot> get _ranked {
-    final played = pilots.where((p) => p.record.played > 0).toList();
-    final enough = played.where((p) => p.record.played >= minGames).toList();
-    return enough.isNotEmpty ? enough : played;
+  /// Mejor y peor (pilotos y enfrentamientos): por el winrate ajustado a la
+  /// cantidad de partidas (`RankingScore.adjustedWinrate`), así un 70 % en 10
+  /// partidas no supera a un 60 % en 100. A igualdad, más partidas primero.
+  static int _byWinrate(Record3 a, Record3 b) {
+    final c = b.adjustedWinrate.compareTo(a.adjustedWinrate);
+    return c != 0 ? c : b.played.compareTo(a.played);
   }
 
-  /// Piloto con mejor % de victorias con el mazo (a igualdad, más partidas).
+  List<DeckPilot> get _played => pilots.where((p) => p.record.played > 0).toList();
+
+  /// Piloto con mejor winrate ajustado con el mazo.
   DeckPilot? get bestPilot {
-    final list = _ranked;
-    if (list.isEmpty) return null;
-    list.sort((a, b) {
-      final c = b.record.winrate.compareTo(a.record.winrate);
-      return c != 0 ? c : b.record.played.compareTo(a.record.played);
-    });
-    return list.first;
+    final list = _played..sort((a, b) => _byWinrate(a.record, b.record));
+    return list.isEmpty ? null : list.first;
   }
 
-  /// Piloto con peor % de victorias (si hay más de uno).
+  /// Piloto con peor winrate ajustado (si hay más de uno).
   DeckPilot? get worstPilot {
-    final list = _ranked;
+    final list = _played;
     if (list.length < 2) return null;
     list.sort((a, b) {
-      final c = a.record.winrate.compareTo(b.record.winrate);
+      final c = a.record.adjustedWinrate.compareTo(b.record.adjustedWinrate);
       return c != 0 ? c : b.record.played.compareTo(a.record.played);
     });
     return list.first.playerId == bestPilot?.playerId ? null : list.first;
   }
 
-  /// Mazo contra el que mejor / peor le va (mínimo [minGames] partidas).
+  /// Mazo contra el que mejor / peor le va (winrate ajustado).
   (String, MatchupRecord)? get bestMatchup => _matchup(best: true);
   (String, MatchupRecord)? get worstMatchup => _matchup(best: false);
 
   (String, MatchupRecord)? _matchup({required bool best}) {
-    final list = vsDecks.where((e) => e.$2.played >= minGames).toList();
+    final list = vsDecks.where((e) => e.$2.played > 0).toList();
     if (list.isEmpty) return null;
     list.sort((a, b) {
-      final c = best ? b.$2.winrate.compareTo(a.$2.winrate) : a.$2.winrate.compareTo(b.$2.winrate);
+      final x = a.$2.adjustedWinrate, y = b.$2.adjustedWinrate;
+      final c = best ? y.compareTo(x) : x.compareTo(y);
       return c != 0 ? c : b.$2.played.compareTo(a.$2.played);
     });
-    return list.first;
+    final pick = list.first;
+    // Con un solo rival, el peor sería el mismo que el mejor.
+    if (!best && list.length > 1 && pick.$1 == _matchup(best: true)?.$1) return null;
+    if (!best && list.length == 1) return null;
+    return pick;
   }
 
   factory DeckProfile.compute({

@@ -33,7 +33,7 @@ void main() {
     expect(_e('x', 'p').placementPoints, 0); // sin posición
   });
 
-  test('Puntuación como el ranking: puntos, mejor resultado, WR y conversión', () {
+  test('Como el ranking: puntos y desempate (Tops, WR ajustado, inscripciones)', () {
     final list = DeckStats.compute(
       entries: [
         _e('bw', 'p1', top: 8, pos: 1, pts: 500), // campeón
@@ -56,24 +56,25 @@ void main() {
     final by = {for (final d in list) d.deckId: d};
     expect(by['bw']!.points, 600);
     expect(by['tw']!.points, 700);
-    expect(by['tw']!.breakdown!.points, 100);
-    expect(by['bw']!.breakdown!.points, closeTo(600 / 700 * 100, 1e-9));
+    // Desempate: Tops, WR ajustado e inscripciones respecto al mejor.
+    expect(by['bw']!.breakdown!.topsScore, 100);
+    expect(by['bw']!.breakdown!.tournamentsScore, 100);
     expect(by['bw']!.bestScore, 100);
     expect(by['tw']!.bestScore, 80);
     expect(by['gb']!.bestScore, 35);
     // Conversión: Top Cuts ÷ inscripciones en torneos con Top Cut.
     expect(by['bw']!.topCuts, 2);
     expect(by['bw']!.conversion, closeTo(2 / 4, 1e-9));
-    expect(by['bw']!.breakdown!.expectedConversion, closeTo(25, 1e-9));
     // Sin espejos y con el empate como media victoria.
     expect(by['bw']!.played, 1);
     expect(by['bw']!.mirrors, 1);
     expect(by['gb']!.winrate, 0.5);
     expect(by['bw']!.presence, closeTo(4 / 10, 1e-9));
-    // Orden por puntuación; el que no entró a ningún Top Cut es Rogue.
+    // Orden por puntos; el que no entró a ningún Top Cut es Rogue.
     for (var i = 1; i < list.length; i++) {
-      expect(list[i - 1].score >= list[i].score - 1e-9, isTrue);
+      expect(list[i - 1].points >= list[i].points, isTrue);
     }
+    expect(list.first.deckId, 'tw');
     expect(by['zz']!.tier, DeckTier.rogue);
     expect(by['zz']!.rank, 4);
     expect(list.first.tier, DeckTier.s);
@@ -97,7 +98,6 @@ void main() {
     expect(x.topCuts, 1);
     expect(x.titles, 1);
     expect(x.bestScore, 65);
-    expect(x.breakdown!.expectedConversion, closeTo(50, 1e-9));
     expect(x.presence, 1.0);
     // El Power de siempre (ficha del mazo) sigue contando el Top 4 sin Top Cut.
     expect(x.topEntries, 2);
@@ -116,7 +116,7 @@ void main() {
     }
   });
 
-  test('Umbrales de tier relativos a la mejor puntuación', () {
+  test('Umbrales de tier relativos a los puntos del mejor mazo', () {
     expect(DeckStats.tierFor(80, 100), DeckTier.s);
     expect(DeckStats.tierFor(79.9, 100), DeckTier.a);
     expect(DeckStats.tierFor(60, 100), DeckTier.a);
@@ -125,6 +125,20 @@ void main() {
     expect(DeckStats.tierFor(39, 100), DeckTier.c);
     expect(DeckStats.tierFor(0, 100), DeckTier.rogue);
     expect(DeckStats.tierFor(0, 0), DeckTier.rogue);
+  });
+
+  test('A igualdad de puntos: el desempate (Tops, WR ajustado, inscripciones)', () {
+    final list = DeckStats.compute(
+      entries: [
+        _e('a', 'p1', top: 8, pos: 1, pts: 200),
+        _e('b', 'p2', top: 8, pos: 5, pts: 100),
+        _e('b', 'p3', top: 8, pos: 6, pts: 100),
+      ],
+      matches: const [],
+    );
+    expect(list.first.deckId, 'b', reason: '2 Tops y 2 inscripciones contra 1');
+    expect(list.first.tier, DeckTier.s);
+    expect(list.last.tier, DeckTier.s, reason: 'mismos puntos');
   });
 
   test('Empate total se ordena por nombre', () {

@@ -43,8 +43,8 @@ String pct(double? v, {int decimals = 0}) => v == null ? '—' : '${v.toStringAs
 /// Tabla del ranking de jugadores. La usan la pantalla y las imágenes
 /// exportadas.
 ///
-/// Con la puntuación nueva (26/11/2026) se ordena por **Punt.** y enseña sus
-/// datos (WR ajustado, Top Cuts, conversión). Los rankings importados (T1–T3
+/// Desde T4 2026: puntos y, a igualdad, el **Desemp.** (Tops, WR ajustado y
+/// torneos), más datos informativos. Los rankings importados (T1–T3
 /// 2026, sin torneos) siguen con las columnas de siempre.
 class RankingTable extends StatelessWidget {
   const RankingTable({super.key, required this.rows, this.fixedWidth, this.forExport = false, this.meId, this.onTap});
@@ -60,7 +60,7 @@ class RankingTable extends StatelessWidget {
   /// Letra más grande y colores más claros para la imagen.
   final bool forExport;
 
-  /// Al tocar una fila (desglose de la puntuación). Por defecto, su ficha.
+  /// Al tocar una fila (desglose del desempate). Por defecto, su ficha.
   final void Function(RankingRow row)? onTap;
 
   static const columns = [
@@ -92,37 +92,38 @@ class RankingTable extends StatelessWidget {
     NeonColumn('Mejor', width: 62),
   ];
 
-  /// Con puntuación: en pantalla, todos los datos (se desliza).
+  /// Con desempate: en pantalla, todos los datos (se desliza). Primero los
+  /// puntos, el desempate y sus tres datos (Tops, WR ajustado, torneos).
   static const scoredColumns = [
     NeonColumn('#', width: 36, align: TextAlign.start),
     NeonColumn('Jugador', width: 150, align: TextAlign.start, flex: true),
     NeonColumn('Pts', width: 52),
-    NeonColumn('Punt.', width: 62),
+    NeonColumn('Desemp.', width: 70),
+    NeonColumn('Tops', width: 44),
+    NeonColumn('WR aj.', width: 60),
+    NeonColumn('Torn.', width: 46),
     NeonColumn('Mejor', width: 50),
     NeonColumn('PJ', width: 38),
     NeonColumn('V', width: 34),
     NeonColumn('D', width: 34),
     NeonColumn('E', width: 34),
     NeonColumn('WR%', width: 52),
-    NeonColumn('WR aj.', width: 60),
-    NeonColumn('Torn.', width: 46),
-    NeonColumn('Tops', width: 44),
     NeonColumn('Conv.', width: 54),
     NeonColumn('Mazo', width: 130, align: TextAlign.start),
   ];
 
-  /// Con puntuación, en la imagen (≤ 720 de columnas).
+  /// Con desempate, en la imagen (≤ 720 de columnas).
   static const scoredExportColumns = [
     NeonColumn('#', width: 40, align: TextAlign.start),
     NeonColumn('Jugador', width: 136, align: TextAlign.start, flex: true),
     NeonColumn('Pts', width: 60),
-    NeonColumn('Punt.', width: 72),
+    NeonColumn('Desemp.', width: 78),
+    NeonColumn('Tops', width: 50),
+    NeonColumn('WR aj.', width: 66),
+    NeonColumn('Torn', width: 50),
     NeonColumn('Mejor', width: 60),
     NeonColumn('PJ', width: 42),
     NeonColumn('WR%', width: 56),
-    NeonColumn('WR aj.', width: 66),
-    NeonColumn('Torn', width: 50),
-    NeonColumn('Tops', width: 50),
     NeonColumn('Conv.', width: 60),
   ];
 
@@ -142,7 +143,7 @@ class RankingTable extends StatelessWidget {
         for (final r in rows)
           NeonTableRow(
             accent: !forExport && r.playerId == meId ? AppColors.draw : rankingColor(r.rank),
-            // Desglose de la puntuación (no en la imagen exportada).
+            // Desglose del desempate (no en la imagen exportada).
             onTap: forExport
                 ? null
                 : onTap == null
@@ -203,6 +204,9 @@ class RankingTable extends StatelessWidget {
       _name(r, avatar: true),
       Text('${r.points}', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
       Text(s == null ? '—' : fmt2(s.total), style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text('${r.tops}'),
+      Text(s == null ? '—' : pct(s.adjustedWinrate, decimals: 1)),
+      Text('${r.tournaments}'),
       Text(r.bestText),
       Text('${r.played}'),
       if (!forExport) ...[
@@ -211,9 +215,6 @@ class RankingTable extends StatelessWidget {
         Text('${r.draws}', style: TextStyle(color: AppColors.draw)),
       ],
       Text(pct(r.winratePct)),
-      Text(s == null ? '—' : pct(s.adjustedWinrate, decimals: 1)),
-      Text('${r.tournaments}'),
-      Text(r.imported && r.tcTournaments == 0 ? '—' : '${r.topCuts}'),
       Text(r.tcTournaments == 0 ? '—' : pct(r.conversionPct)),
       if (!forExport) Text(r.lastDeck ?? '—', overflow: TextOverflow.ellipsis, style: small),
     ];
