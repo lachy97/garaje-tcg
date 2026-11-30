@@ -19,6 +19,7 @@ import '../start_time.dart';
 import 'online_registration.dart';
 import 'staff_cards.dart';
 import 'penalties.dart';
+import '../../../../core/utils/search.dart';
 
 /// Último mazo de cada jugador (para proponerlo al inscribirlo).
 final _lastDecksProvider = FutureProvider.autoDispose.family<Map<String, Deck>, String>(
@@ -70,7 +71,7 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
         final q = _query.trim().toLowerCase();
         final shown = q.isEmpty
             ? list
-            : [for (final r in list) if (r.player.nickname.toLowerCase().contains(q)) r];
+            : [for (final r in list) if (matchesSearch(q, [r.player.nickname, r.player.fullName])) r];
         final noDeck = list.where((r) => r.deck == null).length;
         final unpaid = list.where((r) => !r.entry.dropped && !r.entry.paid).length;
         // Todo en una sola lista que se desplaza (cabecera, tarjetas, buscador

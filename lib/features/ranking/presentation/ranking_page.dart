@@ -16,6 +16,7 @@ import '../domain/ranking_score.dart';
 import 'ranking_detail.dart';
 import 'ranking_export.dart';
 import 'ranking_table.dart';
+import '../../../core/utils/search.dart';
 
 final seasonRankingProvider =
     StreamProvider.autoDispose.family<List<RankingRow>, String>((ref, seasonId) {
@@ -132,7 +133,7 @@ class _RankingViewState extends ConsumerState<RankingView> {
               Builder(builder: (context) {
                 final shown = [
                   for (final r in list)
-                    if ((_query.isEmpty || r.nickname.toLowerCase().contains(_query)) &&
+                    if (matchesSearch(_query, [r.nickname]) &&
                         (_deck == null || (decksByPlayer[r.playerId]?.contains(_deck) ?? false)))
                       r,
                 ];
@@ -158,11 +159,12 @@ class _RankingViewState extends ConsumerState<RankingView> {
                       ? 'Ranking final oficial (por puntos). En verde, los 8 primeros; en amarillo, tú. '
                           'Mazo = el último que jugó. Desempates: puntos → mejor posición → winrate → '
                           'menos torneos. PJ = partidas jugadas (sin BYE).'
-                      : 'Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + conversión a '
-                          'Top Cut ajustada 15 % (cada uno de 0 a 100). El winrate (empate = media victoria) '
+                      : 'Orden: primero los puntos de los torneos (Pts); a igualdad de puntos, la puntuación '
+                          '(Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + conversión a '
+                          'Top Cut ajustada 15 %, cada uno de 0 a 100). El winrate (empate = media victoria) '
                           'y la conversión se acercan a lo normal con pocas partidas o torneos. '
                           'Toca un jugador para ver su desglose. '
-                          'Desempates: puntos → campeonatos → winrate ajustado → conversión ajustada. '
+                          'Después: campeonatos → winrate ajustado → conversión ajustada. '
                           'Tops = Top Cuts; Conv. = Top Cuts ÷ torneos con Top Cut. En amarillo, tú. '
                           'Desliza la tabla para ver todas las columnas.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
@@ -273,18 +275,23 @@ class _MyPlace extends ConsumerWidget {
     final i = rows.indexWhere((r) => r.playerId == pid);
     final String text;
     if (i >= 0 && rows[i].score != null) {
-      // Con la puntuación nueva: puesto, puntuación y lo que le falta.
+      // Puesto, puntos (lo principal) y puntuación; lo que le falta.
       final me = rows[i];
       final place = me.rank > 0 ? me.rank : i + 1;
-      final mine = me.score!.total;
-      String gap(RankingRow other) => fmt2(RankingScore.round2(other.score!.total) - RankingScore.round2(mine));
+      final mine = '${me.points} pts (puntuación ${fmt2(me.score!.total)})';
+      String gap(RankingRow other) {
+        final d = other.points - me.points;
+        return d > 0
+            ? '$d pts'
+            : '${fmt2(RankingScore.round2(other.score!.total) - RankingScore.round2(me.score!.total))} de puntuación';
+      }
+
       if (place == 1) {
-        text = 'Vas 1º con ${fmt2(mine)} de puntuación (${me.points} pts). ¡A defenderlo!';
+        text = 'Vas 1º con $mine. ¡A defenderlo!';
       } else if (place <= 8) {
-        text = 'Vas $placeº con ${fmt2(mine)} (${me.points} pts): te faltan ${gap(rows[i - 1])} para alcanzar a '
-            '${rows[i - 1].nickname}.';
+        text = 'Vas $placeº con $mine: te faltan ${gap(rows[i - 1])} para alcanzar a ${rows[i - 1].nickname}.';
       } else {
-        text = 'Vas $placeº con ${fmt2(mine)} (${me.points} pts): te faltan ${gap(rows[7])} para el Top 8.';
+        text = 'Vas $placeº con $mine: te faltan ${gap(rows[7])} para el Top 8.';
       }
     } else if (i < 0 || rows[i].points == 0) {
       text = i < 0

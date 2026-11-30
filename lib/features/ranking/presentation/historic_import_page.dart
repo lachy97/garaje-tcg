@@ -10,6 +10,7 @@ import '../../../core/db/database_provider.dart';
 import '../../../core/sync/sync_service.dart';
 import '../../players/presentation/players_page.dart' show playersProvider;
 import '../data/historic_seasons.dart';
+import '../../../core/utils/search.dart';
 
 /// Modo administrador: importar el ranking final de T1, T2 y T3 2026 (de los
 /// Excel). Antes se revisa a qué ficha va cada nombre: la que ya existe con
@@ -156,7 +157,7 @@ class _PlayerChooserState extends State<_PlayerChooser> {
     final list = [
       for (final p in widget.players)
         if (p.deletedAt == null &&
-            (q.isEmpty || p.nickname.toLowerCase().contains(q) || (p.fullName ?? '').toLowerCase().contains(q)))
+            matchesSearch(q, [p.nickname, p.fullName]))
           p,
     ];
     return SizedBox(

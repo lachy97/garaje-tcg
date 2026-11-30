@@ -24,7 +24,7 @@ Future<void> exportRankingImage(
       tableBuilder: (page, width) =>
           RankingTable(rows: page, fixedWidth: width, forExport: true),
       legend: rows.isNotEmpty && rows.first.score != null
-          ? '${rows.length} jugadores · Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + '
+          ? '${rows.length} jugadores · Orden: Pts y, a igualdad, Punt. · Punt. = puntos 50 % + mejor posición 15 % + winrate ajustado 20 % + '
               'conversión a Top Cut ajustada 15 % · PJ partidas · WR aj. winrate ajustado a la muestra · '
               'Torn torneos · Tops Top Cuts · Conv. Top Cuts/torneos con Top Cut'
           : '${rows.length} jugadores · PJ partidas jugadas · V/D/E victorias, derrotas, '

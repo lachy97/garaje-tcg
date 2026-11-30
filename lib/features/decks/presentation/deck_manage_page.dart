@@ -10,6 +10,7 @@ import '../domain/deck_catalog.dart';
 import 'deck_image.dart';
 import 'deck_picker.dart';
 import 'decks_page.dart' show decksProvider;
+import '../../../core/utils/search.dart';
 
 /// Gestión de mazos (pantalla secundaria de "Mazos"): la lista de Edison
 /// Format viene cargada con sus imágenes; aquí se añaden mazos nuevos (con foto
@@ -33,7 +34,7 @@ class _DeckManagePageState extends ConsumerState<DeckManagePage> {
 
   /// Busca sin distinguir mayúsculas, espacios, guiones ni signos
   /// ("xinsects" encuentra "X-Insects", "koaki" encuentra "Koa'ki Meiru").
-  static String _key(String s) => s.toLowerCase().replaceAll(RegExp(r'[^a-z0-9ñáéíóúü]'), '');
+  static String _key(String s) => foldSearch(s).replaceAll(RegExp(r'[^a-z0-9]'), '');
 
   @override
   Widget build(BuildContext context) {

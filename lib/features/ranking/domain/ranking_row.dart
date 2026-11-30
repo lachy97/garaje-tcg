@@ -136,15 +136,15 @@ class RankingRow {
     );
   }
 
-  /// Orden por puntuación (2 decimales). Desempates: 1) más puntos, 2) más
-  /// primeros lugares, 3) mejor winrate ajustado, 4) mejor conversión
-  /// ajustada. Último recurso: nombre (orden estable).
+  /// Orden (29/11, decisión de Lachy): 1) más puntos de torneo; 2) mejor
+  /// puntuación de la fórmula (2 decimales); 3) más primeros lugares; 4) mejor
+  /// winrate ajustado; 5) mejor conversión ajustada. Último recurso: nombre.
   static int compareScore(RankingRow a, RankingRow b) {
     final sa = a.score!, sb = b.score!;
     int desc(double x, double y) => RankingScore.round2(y).compareTo(RankingScore.round2(x));
+    if (a.points != b.points) return b.points.compareTo(a.points);
     final t = desc(sa.total, sb.total);
     if (t != 0) return t;
-    if (a.points != b.points) return b.points.compareTo(a.points);
     if (a.titles != b.titles) return b.titles.compareTo(a.titles);
     final w = desc(sa.adjustedWinrate, sb.adjustedWinrate);
     if (w != 0) return w;
@@ -153,8 +153,8 @@ class RankingRow {
     return a.nickname.toLowerCase().compareTo(b.nickname.toLowerCase());
   }
 
-  /// Puntúa (P respecto al que más puntos tiene en [rows]), ordena de mayor a
-  /// menor puntuación y numera (1, 2, 3…).
+  /// Puntúa (P respecto al que más puntos tiene en [rows]), ordena (puntos y
+  /// después puntuación, ver [compareScore]) y numera (1, 2, 3…).
   static List<RankingRow> scoreAndRank(Iterable<RankingRow> rows) {
     final all = rows.toList();
     final maxPoints = all.fold<int>(0, (m, r) => r.points > m ? r.points : m);

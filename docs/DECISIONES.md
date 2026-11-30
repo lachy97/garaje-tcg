@@ -719,3 +719,11 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Si el jugador se borra él (baja pedida), un cambio cualquiera de su inscripción (cover, check-in) ya no deshace la baja. Al quitarlo, la solicitud queda "cancelada".
 - **Generar la ronda 1**: antes se sincroniza (hasta 12 s), para aplicar las altas y bajas de última hora; el check-in usa la lista ya actualizada. Antes, un jugador que se borraba poco antes podía quedar emparejado.
 - **Torneo que lleva otro teléfono**: este teléfono ya no aplica las solicitudes aceptadas ni las bajas (ni desde el aviso). Antes las marcaba como hechas sin que se subieran, y el jugador quedaba inscrito o fuera solo en el servidor.
+
+## Búsquedas sin tildes, temas en la calculadora y orden del ranking (29/11) — app 0.3.4 (6), servidor sin cambios
+- Búsquedas de jugadores y mazos sin distinguir tildes ni mayúsculas ("hector" encuentra "Héctor"): `foldSearch`/`matchesSearch` en `lib/core/utils/search.dart`. El DAO de jugadores filtra en Dart en vez de con LIKE.
+- La calculadora suma los 10 temas nuevos de la app a sus 5 propios. Su tema sigue siendo independiente del de la app (Ártico usa su paleta clara; el resto, la oscura).
+- Ranking: orden primero por puntos de torneo y, a igualdad, por la puntuación de la fórmula (después títulos, winrate ajustado, conversión ajustada y nombre). En la tabla, la columna Pts va antes que Punt.
+- Lista de un jugador: cada copia se ve como una carta (3 copias = 3 cartas), sin el "×3".
+- Cabecera de Torneos: calculadora, nube de sincronización y ajustes, en ese orden.
+- Calculadora: al cambiar los LP desde el teclado, el número sube o baja animado como con los botones rápidos.

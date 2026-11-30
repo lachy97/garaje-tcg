@@ -237,13 +237,18 @@ void main() {
           );
       int cmp(RankingRow a, RankingRow b) => RankingRow.compareScore(a, b);
       expect(cmp(row('a', pts: 500), row('b', pts: 400)), lessThan(0));
+      // Los puntos mandan sobre la puntuación.
+      final hi = RankingRow(playerId: 'h', nickname: 'h', points: 100, tournaments: 1, bestPosition: 1,
+          score: const RankingComponents(points: 0, best: 0, winrate: 50, winrateConfidence: 1, adjustedWinrate: 50,
+              conversion: 0, expectedConversion: 0, topCutConfidence: 1, adjustedConversion: 0, total: 99));
+      expect(cmp(row('a', pts: 200), hi), lessThan(0));
       expect(cmp(row('a', titles: 1), row('b', titles: 2)), greaterThan(0));
       expect(cmp(row('a', wr: 61), row('b', wr: 60)), lessThan(0));
       expect(cmp(row('a', tc: 10), row('b', tc: 20)), greaterThan(0));
     });
 
-    test('el orden es por puntuación, no solo por puntos', () {
-      // b tiene más puntos, pero a ganó, tiene mejor winrate y más Top Cuts.
+    test('el orden: primero los puntos; a igualdad, la puntuación', () {
+      // b tiene más puntos: va primero (a tiene más títulos y mejor winrate).
       final rows = rank([
         e('a', pos: 1, pts: 500, w: 6),
         e('a', pos: 1, pts: 500, w: 6),
@@ -251,12 +256,17 @@ void main() {
         e('b', pos: 2, pts: 400, w: 4, l: 2),
         e('b', pos: 2, pts: 400, w: 4, l: 2),
         e('b', pos: 2, pts: 400, w: 4, l: 2),
-        e('b', pos: 20, w: 1, l: 4),
-        e('b', pos: 20, w: 1, l: 4),
+        e('b', pos: 3, pts: 300, w: 1, l: 4),
       ]);
-      expect(rows.first.playerId, 'a');
+      expect(of(rows, 'b').points, 1500);
       expect(of(rows, 'a').points, 1300);
-      expect(of(rows, 'b').points, 1200);
+      expect(rows.first.playerId, 'b');
+      // Mismos puntos: decide la puntuación.
+      final tie = rank([
+        e('x', pos: 5, pts: 100, w: 1, l: 4),
+        e('y', pos: 5, pts: 100, w: 5),
+      ]);
+      expect(tie.first.playerId, 'y');
     });
   });
 

@@ -181,7 +181,7 @@ class DeckListPage extends ConsumerWidget {
   }
 }
 
-/// Cartas agrupadas con su número de copias.
+/// Cartas de la sección, una imagen por copia (3 copias = 3 cartas).
 class _Grid extends StatelessWidget {
   const _Grid({required this.rows});
 
@@ -196,30 +196,11 @@ class _Grid extends StatelessWidget {
         runSpacing: 6,
         children: [
           for (final (card, n) in rows)
-            Tooltip(
-              message: card.name,
-              child: Stack(
-                children: [
-                  CardImage(id: card.id, name: card.name, width: 62),
-                  if (n > 1)
-                    Positioned(
-                      right: 2,
-                      bottom: 2,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                        decoration: BoxDecoration(
-                          color: Colors.black.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: AppColors.neon),
-                        ),
-                        child: Text('×$n',
-                            style: TextStyle(
-                                fontSize: 11, fontWeight: FontWeight.w900, color: AppColors.neon)),
-                      ),
-                    ),
-                ],
+            for (var i = 0; i < n; i++)
+              Tooltip(
+                message: card.name,
+                child: CardImage(id: card.id, name: card.name, width: 62),
               ),
-            ),
         ],
       ),
     );

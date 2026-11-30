@@ -100,7 +100,6 @@ class TournamentsPage extends ConsumerWidget {
                       right: 4,
                       child: Row(
                         children: [
-                          const SyncStatusIcon(),
                           // Calculadora de vida para un duelo libre.
                           IconButton(
                             tooltip: 'Calculadora de vida',
@@ -108,6 +107,7 @@ class TournamentsPage extends ConsumerWidget {
                                 .push(MaterialPageRoute<void>(builder: (_) => const DuelPage())),
                             icon: const Icon(Icons.calculate_outlined),
                           ),
+                          const SyncStatusIcon(),
                           IconButton(
                             tooltip: 'Ajustes',
                             onPressed: () => context.push('/ajustes'),

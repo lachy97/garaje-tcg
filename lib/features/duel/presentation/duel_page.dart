@@ -18,7 +18,7 @@ import 'coin_dice.dart';
 AppPalette _pal = AppPalette.dark;
 
 List<Shadow> _glow(Color c, double blur) =>
-    _pal.isDark ? [Shadow(color: c.withValues(alpha: 0.7), blurRadius: blur)] : const [];
+    _pal.isDark && _pal.glows ? [Shadow(color: c.withValues(alpha: 0.7), blurRadius: blur)] : const [];
 
 /// Calculadora de vida con un solo teléfono en el centro de la mesa: la
 /// mitad de abajo es de un jugador y la de arriba (girada) del otro. Cada
@@ -429,6 +429,11 @@ class _Half extends StatefulWidget {
 }
 
 class _HalfState extends State<_Half> {
+  /// La animación de los LP es la misma aunque cambie de sitio (teclado
+  /// abierto o cerrado): así también se ve subir o bajar al restar o sumar
+  /// desde el teclado, que se cierra a la vez.
+  final _lpKey = GlobalKey();
+
   bool _keypad = false;
   String _typed = '';
 
@@ -565,6 +570,7 @@ class _HalfState extends State<_Half> {
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           TweenAnimationBuilder<double>(
+            key: _lpKey,
             tween: Tween(end: lp.toDouble()),
             duration: const Duration(milliseconds: 450),
             curve: Curves.easeOut,

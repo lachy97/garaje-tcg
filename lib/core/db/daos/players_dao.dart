@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../app_database.dart';
 import '../tables.dart';
+import '../../utils/search.dart';
 
 part 'players_dao.g.dart';
 
@@ -12,12 +13,14 @@ class PlayersDao extends DatabaseAccessor<AppDatabase> with _$PlayersDaoMixin {
   /// Jugadores activos ordenados por nickname. Filtra por [query] si se indica.
   Stream<List<Player>> watchAll({String query = ''}) {
     final q = select(players)..where((p) => p.deletedAt.isNull());
-    final term = query.trim();
-    if (term.isNotEmpty) {
-      q.where((p) => p.nickname.like('%$term%') | p.fullName.like('%$term%'));
-    }
     q.orderBy([(p) => OrderingTerm.asc(p.nickname.lower())]);
-    return q.watch();
+    // Sin tildes ni mayúsculas ("hector" encuentra "Héctor"): se filtra aquí
+    // (SQLite no ignora las tildes).
+    if (query.trim().isEmpty) return q.watch();
+    return q.watch().map((list) => [
+          for (final p in list)
+            if (matchesSearch(query, [p.nickname, p.fullName])) p,
+        ]);
   }
 
   Future<Player?> getById(String id) =>

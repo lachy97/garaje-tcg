@@ -96,8 +96,8 @@ class RankingTable extends StatelessWidget {
   static const scoredColumns = [
     NeonColumn('#', width: 36, align: TextAlign.start),
     NeonColumn('Jugador', width: 150, align: TextAlign.start, flex: true),
-    NeonColumn('Punt.', width: 62),
     NeonColumn('Pts', width: 52),
+    NeonColumn('Punt.', width: 62),
     NeonColumn('Mejor', width: 50),
     NeonColumn('PJ', width: 38),
     NeonColumn('V', width: 34),
@@ -115,8 +115,8 @@ class RankingTable extends StatelessWidget {
   static const scoredExportColumns = [
     NeonColumn('#', width: 40, align: TextAlign.start),
     NeonColumn('Jugador', width: 136, align: TextAlign.start, flex: true),
-    NeonColumn('Punt.', width: 72),
     NeonColumn('Pts', width: 60),
+    NeonColumn('Punt.', width: 72),
     NeonColumn('Mejor', width: 60),
     NeonColumn('PJ', width: 42),
     NeonColumn('WR%', width: 56),
@@ -201,8 +201,8 @@ class RankingTable extends StatelessWidget {
     return [
       _rank(r, secondary),
       _name(r, avatar: true),
-      Text(s == null ? '—' : fmt2(s.total), style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
-      Text('${r.points}', style: const TextStyle(fontWeight: FontWeight.w700)),
+      Text('${r.points}', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
+      Text(s == null ? '—' : fmt2(s.total), style: const TextStyle(fontWeight: FontWeight.w700)),
       Text(r.bestText),
       Text('${r.played}'),
       if (!forExport) ...[

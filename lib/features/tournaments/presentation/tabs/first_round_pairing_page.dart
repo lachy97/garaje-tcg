@@ -12,6 +12,7 @@ import '../../domain/models.dart';
 import '../../domain/round_import.dart';
 import '../../domain/swiss/swiss_pairing_engine.dart';
 import '../providers.dart';
+import '../../../../core/utils/search.dart';
 
 /// Ronda 1 con enfrentamientos definidos por el organizador: se toca un
 /// jugador y luego su rival (o "BYE" si el número es impar). Los que queden
@@ -200,7 +201,7 @@ class _FirstRoundPairingPageState extends ConsumerState<FirstRoundPairingPage> {
           final q = _query.toLowerCase();
           final shown = q.isEmpty
               ? free
-              : free.where((r) => r.player.nickname.toLowerCase().contains(q)).toList();
+              : free.where((r) => matchesSearch(q, [r.player.nickname, r.player.fullName])).toList();
           final odd = players.length.isOdd;
           final randomCount = free.length;
           String name(String id) => byId[id]?.player.nickname ?? '?';

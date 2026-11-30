@@ -14,6 +14,7 @@ import '../../../core/db/database_provider.dart';
 import '../domain/deck_catalog.dart';
 import 'deck_image.dart';
 import 'decks_page.dart' show decksProvider;
+import '../../../core/utils/search.dart';
 
 /// Categoría de un mazo de la BD (los que no están en el catálogo: "Añadidos").
 DeckCategory deckCategoryOf(Deck d) =>
@@ -64,7 +65,7 @@ class _DeckPickerState extends ConsumerState<_DeckPicker> {
     final q = _query.trim().toLowerCase();
     final list = all
         .where((d) => _category == null || deckCategoryOf(d) == _category)
-        .where((d) => q.isEmpty || d.normalizedName.contains(q))
+        .where((d) => matchesSearch(q, [d.name]))
         .toList();
     final current = widget.current?.toLowerCase();
 

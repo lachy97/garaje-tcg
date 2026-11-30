@@ -13,6 +13,7 @@ import '../../../../core/registrations/registrations.dart';
 import '../../../../core/sync/control.dart';
 import '../../../../core/sync/sync_service.dart';
 import '../../../players/presentation/players_page.dart' show playersProvider;
+import '../../../../core/utils/search.dart';
 
 /// Acepta la solicitud [r] con la ficha [playerId] y la inscribe en este
 /// teléfono (el que lleva el torneo). Desde las solicitudes y desde el aviso.
@@ -538,8 +539,7 @@ class _PickPlayerState extends ConsumerState<_PickPlayer> {
     final list = [
       for (final p in players)
         if (q.isEmpty ||
-            p.nickname.toLowerCase().contains(q) ||
-            (p.fullName ?? '').toLowerCase().contains(q))
+            matchesSearch(q, [p.nickname, p.fullName]))
           p,
     ];
     final exact = players.any((p) => p.nickname.toLowerCase() == r.nickname.toLowerCase());

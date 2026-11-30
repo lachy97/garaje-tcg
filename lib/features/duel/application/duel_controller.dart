@@ -2,6 +2,7 @@ import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../../app/color_themes.dart';
 import '../../../app/theme.dart';
 import '../domain/duel.dart';
 
@@ -161,12 +162,30 @@ enum DuelTheme {
       loss: Color(0xFFC62828),
       logo: Color(0xFF111111),
     ),
-  );
+  ),
 
-  const DuelTheme(this.label, this.palette);
+  // Los temas de la app, también para la calculadora (se eligen aparte: la
+  // calculadora puede tener uno distinto del de la app).
+  acero.app('Acero', AppColorTheme.acero),
+  oro.app('Oro imperial', AppColorTheme.oro),
+  burdeos.app('Burdeos', AppColorTheme.burdeos),
+  pizarra.app('Pizarra', AppColorTheme.pizarra),
+  plata.app('Plata', AppColorTheme.plata),
+  marino.app('Marino', AppColorTheme.marino),
+  indigo.app('Índigo', AppColorTheme.indigo),
+  cobre.app('Cobre', AppColorTheme.cobre),
+  artico.app('Ártico', AppColorTheme.artico),
+  duelista.app('Duelista', AppColorTheme.duelista);
+
+  const DuelTheme(this.label, AppPalette this._own) : _app = null;
+  const DuelTheme.app(this.label, AppColorTheme this._app) : _own = null;
 
   final String label;
-  final AppPalette palette;
+  final AppPalette? _own;
+  final AppColorTheme? _app;
+
+  /// Colores del tema (los de la app en su versión oscura; Ártico, en clara).
+  AppPalette get palette => _own ?? (_app == AppColorTheme.artico ? _app!.light : _app!.dark);
 }
 
 /// Tema elegido. Es un ajuste del teléfono (no un dato de la partida): se

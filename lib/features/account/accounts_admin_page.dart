@@ -12,6 +12,7 @@ import '../../core/db/app_database.dart';
 import '../../core/sync/sync_service.dart';
 import '../players/presentation/players_page.dart' show playersProvider;
 import 'auth_pages.dart';
+import '../../core/utils/search.dart';
 
 /// Cuentas de la comunidad: rol, ficha de jugador vinculada y verificación
 /// manual si el código no llegó. El administrador, todas (y los roles); el
@@ -51,7 +52,7 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
             if (q.isEmpty) return true;
             final p = a.playerId == null ? null : byId[a.playerId];
             return [a.nickname, a.username, a.email, p?.nickname ?? '', p?.fullName ?? '']
-                .any((s) => s.toLowerCase().contains(q));
+                .any((s) => matchesSearch(q, [s]));
           }
 
           final list = [for (final a in all) if (match(a)) a];
@@ -363,8 +364,7 @@ class _PlayerPickerState extends State<_PlayerPicker> {
     final list = [
       for (final p in widget.players)
         if (q.isEmpty ||
-            p.nickname.toLowerCase().contains(q) ||
-            (p.fullName ?? '').toLowerCase().contains(q))
+            matchesSearch(q, [p.nickname, p.fullName]))
           p,
     ];
     return SizedBox(
