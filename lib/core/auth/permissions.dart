@@ -132,15 +132,19 @@ class Permissions {
   bool get canBackup => !webReadOnly && (isAdmin || role == AppRole.organizer);
 
   /// Cuentas: el administrador todas (y sus roles); el organizador las de su
-  /// comunidad, y solo cambia las de rol jugador (confirmar, vincular ficha,
-  /// código de contraseña y borrar).
+  /// comunidad y cambia las de jugadores, ayudantes y árbitros (confirmar,
+  /// vincular ficha, código de contraseña, borrar y dar o quitar esos roles).
   bool get canManageAccounts => !local && !visitor && (isAdmin || _organizer);
 
   /// Puede cambiar la cuenta [target] (no la propia para borrarla: eso lo
-  /// impide la pantalla). El organizador, solo cuentas de jugador o
-  /// ayudante.
+  /// impide la pantalla). El organizador, las de jugador, ayudante o árbitro.
   bool canManageAccount(AppRole target) =>
-      !local && (isAdmin || (_organizer && (target == AppRole.player || target == AppRole.helper)));
+      !local && (isAdmin || (_organizer && communityRoles.contains(target)));
+
+  /// Roles que el organizador gestiona en su comunidad: jugador, ayudante y
+  /// árbitro (el de organizador y el de administrador, solo el administrador;
+  /// un organizador por comunidad).
+  static const communityRoles = [AppRole.player, AppRole.helper, AppRole.judge];
 
   /// Todos los roles: solo el administrador.
   bool get canChangeRoles => isAdmin && !local;
@@ -151,7 +155,7 @@ class Permissions {
   List<AppRole> get rolesToGive => canChangeRoles
       ? AppRole.values
       : _organizer
-          ? const [AppRole.player, AppRole.helper]
+          ? communityRoles
           : const [];
 
   /// Ve con qué mazo juega cada uno en un torneo sin terminar: el

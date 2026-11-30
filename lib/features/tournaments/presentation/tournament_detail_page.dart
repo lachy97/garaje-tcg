@@ -100,7 +100,7 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
                   if (t.status != TournamentStatus.draft &&
                       (ref.watch(judgingProvider).value?.contains(t.id) ?? false))
                     IconButton(
-                      tooltip: 'Vista de sala (juez)',
+                      tooltip: 'Vista de sala (árbitro)',
                       icon: const Icon(Icons.gavel),
                       onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                           builder: (_) => JudgeFloorPage(tournamentId: t.id))),

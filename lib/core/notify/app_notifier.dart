@@ -142,7 +142,7 @@ class AppNotifier {
           android: AndroidNotificationDetails(
             'garage_avisos',
             'Avisos del torneo',
-            channelDescription: 'Ronda nueva, tu mesa, el tiempo, resultados y avisos del juez',
+            channelDescription: 'Ronda nueva, tu mesa, el tiempo, resultados y avisos del árbitro',
             importance: Importance.high,
             priority: Priority.high,
             // Icono pequeño: la casa del logo en blanco (Android lo tiñe).
@@ -339,7 +339,7 @@ Future<void> checkNotifications(Ref ref) async {
       for (final a in actions) {
         if (a.kind == PlayKind.judge && a.status == PlayStatus.open) {
           // Sin el nombre del torneo (sobra): quién llama y para qué.
-          await notify('judge:${a.id}', 'Llaman al juez', '${a.nickname ?? '?'}${a.note == null ? '' : ': ${a.note}'}',
+          await notify('judge:${a.id}', 'Llaman al árbitro', '${a.nickname ?? '?'}${a.note == null ? '' : ': ${a.note}'}',
               route: tournament(t.id));
         } else if (a.kind == PlayKind.report && a.status == PlayStatus.disputed) {
           await notify('disp:${a.id}', 'Resultado en disputa', 'Los jugadores no coinciden · ${t.name}',

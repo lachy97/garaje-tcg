@@ -101,8 +101,10 @@ class CheckInCard extends ConsumerWidget {
   }
 }
 
-/// Jueces del torneo (organizador): ven todas las partidas y penalizaciones,
-/// y desde su móvil ponen resultados, tiempo extra y penalizaciones.
+/// Árbitro del torneo (organizador): uno solo, elegido antes de empezar
+/// entre las cuentas con rol Árbitro. Ve todas las partidas y
+/// penalizaciones y, desde su móvil, pone resultados, tiempo extra y
+/// penalizaciones. No puede jugar el torneo.
 class JudgesCard extends ConsumerWidget {
   const JudgesCard({super.key, required this.tournament});
 
@@ -119,6 +121,7 @@ class JudgesCard extends ConsumerWidget {
     }
     final judges = ref.watch(tournamentJudgesProvider(t.id));
     final list = judges.value ?? const <StaffAccount>[];
+    final draft = t.status == TournamentStatus.draft;
 
     Future<void> run(Future<void> Function() f) async {
       try {
@@ -140,27 +143,29 @@ class JudgesCard extends ConsumerWidget {
           Expanded(
             child: Text(
               judges.hasError
-                  ? 'Jueces (sin conexión)'
+                  ? 'Árbitro (sin conexión)'
                   : list.isEmpty
-                      ? 'Sin jueces'
-                      : 'Jueces: ${list.map((j) => j.nickname).join(', ')}',
+                      ? 'Sin árbitro'
+                      : 'Árbitro: ${list.map((j) => j.nickname).join(', ')}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontWeight: FontWeight.w800),
             ),
           ),
-          TextButton(
-            onPressed: () => showModalBottomSheet<void>(
-              context: context,
-              isScrollControlled: true,
-              showDragHandle: true,
-              builder: (_) => FractionallySizedBox(
-                heightFactor: 0.75,
-                child: _JudgesSheet(tournamentId: t.id, run: run),
+          // Se elige antes de empezar; después queda fijo.
+          if (draft)
+            TextButton(
+              onPressed: () => showModalBottomSheet<void>(
+                context: context,
+                isScrollControlled: true,
+                showDragHandle: true,
+                builder: (_) => FractionallySizedBox(
+                  heightFactor: 0.75,
+                  child: _JudgesSheet(tournamentId: t.id, run: run),
+                ),
               ),
+              child: Text(list.isEmpty ? 'Elegir' : 'Cambiar'),
             ),
-            child: const Text('Gestionar'),
-          ),
         ],
       ),
     );
@@ -177,24 +182,48 @@ class _JudgesSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final api = ref.watch(playApiProvider)!;
     final judges = ref.watch(tournamentJudgesProvider(tournamentId)).value ?? const <StaffAccount>[];
-    final ids = {for (final j in judges) j.id};
+    final current = judges.isEmpty ? null : judges.first.id;
     return FutureBuilder<List<StaffAccount>>(
       future: api.candidates(),
       builder: (context, snap) {
         final all = snap.data ?? const <StaffAccount>[];
+        Future<void> pick(StaffAccount? a) async {
+          if (a?.id == current) return;
+          final ok = await confirmDialog(
+            context,
+            title: a == null ? 'Sin árbitro' : 'Árbitro: ${a.nickname}',
+            message: a == null
+                ? 'El torneo se jugará sin árbitro (lo lleva el organizador).'
+                : '${a.nickname} será el árbitro de este torneo: verá todas las partidas y podrá poner '
+                    'resultados, tiempo extra y penalizaciones. No puede jugar este torneo.',
+            confirm: a == null ? 'Quitar árbitro' : 'Elegir',
+            danger: a == null,
+          );
+          if (!ok) return;
+          await run(() async {
+            if (a == null) {
+              await api.removeJudge(tournamentId, current!);
+            } else {
+              await api.addJudge(tournamentId, a.id);
+            }
+          });
+          if (context.mounted) Navigator.pop(context);
+        }
+
         return ListView(
           children: [
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text('JUECES DEL TORNEO',
+              child: Text('ÁRBITRO DEL TORNEO',
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: 1)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
-                'Ven todas las partidas y penalizaciones de este torneo (sin teléfonos ni cover) y, '
-                'desde "Vista de sala", ponen resultados, tiempo extra y penalizaciones. Salen las '
-                'cuentas con rol Juez u Organizador (el rol lo da el administrador).',
+                'Uno por torneo, elegido antes de empezar. Ve todas las partidas y penalizaciones de este '
+                'torneo (sin teléfonos ni cover) y, desde "Vista de sala", pone resultados, tiempo extra y '
+                'penalizaciones. No puede jugar el torneo. Salen las cuentas con rol Árbitro (se lo das en '
+                'Ajustes → Cuenta → Cuentas).',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),
@@ -202,37 +231,25 @@ class _JudgesSheet extends ConsumerWidget {
               const Padding(padding: EdgeInsets.all(16), child: Text('Sin conexión con el servidor.')),
             if (!snap.hasData && !snap.hasError)
               const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
+            if (snap.hasData)
+              ListTile(
+                leading: Icon(current == null ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: AppColors.neon),
+                title: const Text('Sin árbitro'),
+                onTap: current == null ? null : () => pick(null),
+              ),
             for (final a in all)
-              CheckboxListTile(
-                value: ids.contains(a.id),
+              ListTile(
+                leading: Icon(a.id == current ? Icons.radio_button_checked : Icons.radio_button_off,
+                    color: AppColors.neon),
                 title: Text(a.nickname),
-                subtitle: Text('@${a.username} · ${a.role == 'judge' ? 'Juez' : a.role == 'admin' ? 'Administrador' : 'Organizador'}'),
-                onChanged: (v) async {
-                  final add = v ?? false;
-                  final ok = await confirmDialog(
-                    context,
-                    title: add ? 'Añadir juez' : 'Quitar juez',
-                    message: add
-                        ? '${a.nickname} será juez de este torneo: verá todas las partidas y podrá poner '
-                            'resultados, tiempo extra y penalizaciones. Un juez no puede jugar el torneo.'
-                        : '${a.nickname} dejará de ser juez de este torneo.',
-                    confirm: add ? 'Añadir' : 'Quitar',
-                    danger: !add,
-                  );
-                  if (!ok) return;
-                  await run(() async {
-                    if (add) {
-                      await api.addJudge(tournamentId, a.id);
-                    } else {
-                      await api.removeJudge(tournamentId, a.id);
-                    }
-                  });
-                },
+                subtitle: Text('@${a.username}'),
+                onTap: () => pick(a),
               ),
             if (snap.hasData && all.isEmpty)
               const Padding(
                 padding: EdgeInsets.all(16),
-                child: Text('No hay cuentas con rol Juez. Pídele al administrador que se lo dé.'),
+                child: Text('No hay cuentas con rol Árbitro. Dáselo a un jugador en Ajustes → Cuenta → Cuentas.'),
               ),
           ],
         );

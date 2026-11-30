@@ -231,13 +231,19 @@ final tournamentRequestsProvider =
 /// (teléfono del organizador, en cada sincronización). Devuelve cuántas
 /// procesó. Las que no se pueden (ficha que no está en este teléfono,
 /// torneo ya empezado) se dejan para otra vez.
-Future<int> applyAcceptedRegistrations(AppDatabase db, RegistrationsApi api) async {
+///
+/// [lockedHere]: el torneo lo lleva otro teléfono. Entonces este no hace
+/// nada (sus cambios no se subirían y la solicitud quedaría marcada como
+/// hecha sin estarlo: el jugador seguiría inscrito, o fuera, en el servidor).
+Future<int> applyAcceptedRegistrations(AppDatabase db, RegistrationsApi api,
+    {bool Function(String tournamentId)? lockedHere}) async {
   final todo = await api.todo();
   var n = 0;
   for (final r in todo) {
     try {
       final t = await db.tournamentsDao.getById(r.tournamentId);
       if (t == null || t.status != TournamentStatus.draft) continue;
+      if (lockedHere?.call(t.id) ?? false) continue;
       final playerId = r.playerId;
       if (playerId == null) continue;
       if (r.status == RegistrationStatus.accepted) {

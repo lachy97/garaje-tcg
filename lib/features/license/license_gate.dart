@@ -191,7 +191,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
               Text(
                 'Sesión iniciada como @${session.account.username} '
                 '(${session.account.role.label}): este rol necesita licencia para llevar '
-                'torneos. Los jugadores y jueces no la necesitan.',
+                'torneos. Los jugadores y árbitros no la necesitan.',
                 textAlign: TextAlign.center,
                 style: TextStyle(color: AppColors.textSecondary),
               ),

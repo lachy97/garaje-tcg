@@ -131,7 +131,7 @@ export class PlayService {
       });
       return { action: PlayService.out(await this.byId(id)) };
     }
-    if (prev.status === 'confirmed') throw bad('El resultado ya está confirmado: si hay un error, llama al juez.');
+    if (prev.status === 'confirmed') throw bad('El resultado ya está confirmado: si hay un error, llama al árbitro.');
     const same = prev.g1 === g1 && prev.gd === gd && prev.g2 === g2;
     if (prev.account_id === me.id) {
       // Corrige lo que había reportado (si estaba en disputa, sigue en disputa
@@ -182,7 +182,7 @@ export class PlayService {
     // Una vez empezado el torneo el jugador ya no se retira desde la app:
     // lo hace el organizador (o el juez se lo pide).
     await this.playing(me, body?.tournamentId);
-    throw bad('Desde que empieza el torneo no puedes retirarte desde la app: avisa al organizador o al juez.');
+    throw bad('Desde que empieza el torneo no puedes retirarte desde la app: avisa al organizador o al árbitro.');
   }
 
   /** (Antes: drop pedido desde el móvil. Se deja por si se vuelve a usar.) */
@@ -256,23 +256,28 @@ export class PlayService {
     return Boolean(r);
   }
 
-  /** El organizador del torneo o el administrador ([judges]: también sus jueces). */
-  async manager(token, tournamentId, { judges = false } = {}) {
+  /**
+   * El organizador del torneo o el administrador. [judges]: también su
+   * árbitro. [helpers]: también los ayudantes (en cualquier torneo en juego
+   * de su comunidad; solo ven los avisos y confirman resultados).
+   */
+  async manager(token, tournamentId, { judges = false, helpers = false } = {}) {
     const me = await this.auth.authenticate(token);
     const t = await this.row(me.community_id, 'tournaments', tournamentId);
     if (!t) throw new ApiError(404, 'Ese torneo no existe.');
     const boss = me.role === 'admin' || (me.role === 'organizer' && t._owner === me.id);
-    // Ayudante: juez de todos los torneos en juego de su comunidad.
-    const helper = me.role === 'helper' && PlayService.live(t);
-    if (!boss && !(judges && (helper || (await this.isJudge(me, tournamentId))))) {
-      throw new ApiError(403, judges ? 'Solo el organizador y los jueces del torneo.' : 'Solo el organizador del torneo puede hacer esto.');
+    const helper = helpers && me.role === 'helper' && PlayService.live(t);
+    if (!boss && !helper && !(judges && (await this.isJudge(me, tournamentId)))) {
+      throw new ApiError(403, judges
+        ? (helpers ? 'Solo el organizador, el árbitro y los ayudantes del torneo.' : 'Solo el organizador y el árbitro del torneo.')
+        : 'Solo el organizador del torneo puede hacer esto.');
     }
     return me;
   }
 
   /** Avisos abiertos de un torneo (juez, drops, resultados sin aplicar). */
   async forTournament(token, tournamentId) {
-    const me = await this.manager(token, tournamentId, { judges: true });
+    const me = await this.manager(token, tournamentId, { judges: true, helpers: true });
     const q = await this.db
       .prepare(
         `SELECT p.*, a.nickname FROM play_actions p JOIN accounts a ON a.id = p.account_id
@@ -309,9 +314,13 @@ export class PlayService {
     const r = await this.byId(id);
     // Los jueces pueden marcar avisos como atendidos; aplicar resultados,
     // drops y demás lo hace el teléfono del organizador.
-    const me = await this.manager(token, r.tournament_id, { judges: ['judge', 'report'].includes(r.kind) });
+    // El árbitro atiende llamadas y reportes; el ayudante, solo reportes.
+    const me = await this.manager(token, r.tournament_id, {
+      judges: ['judge', 'report'].includes(r.kind),
+      helpers: r.kind === 'report',
+    });
     if (PlayService.ownTable(me, r.player_id, r.target_player)) {
-      throw new ApiError(403, 'Es de tu propia mesa: lo atiende otro juez o el organizador.');
+      throw new ApiError(403, 'Es de tu propia mesa: lo atiende el árbitro o el organizador.');
     }
     if (!['open', 'proposed', 'confirmed', 'disputed'].includes(r.status)) return { action: PlayService.out(r) };
     await this.set(id, { status: 'done' });
@@ -349,12 +358,12 @@ export class PlayService {
 
   // ───────────────────── Juez ─────────────────────
 
-  async judgeMatch(token, body) {
-    const me = await this.manager(token, body?.tournamentId, { judges: true });
+  async judgeMatch(token, body, { helpers = false } = {}) {
+    const me = await this.manager(token, body?.tournamentId, { judges: true, helpers });
     const m = await this.row(me.community_id, 'matches', body?.matchId);
     if (!m || m.tournament_id !== body.tournamentId) throw new ApiError(404, 'Esa mesa no existe.');
     if (PlayService.ownTable(me, m.player1_id, m.player2_id)) {
-      throw new ApiError(403, 'Es tu propia mesa: la arbitra otro juez o el organizador.');
+      throw new ApiError(403, 'Es tu propia mesa: la arbitra el árbitro o el organizador.');
     }
     return { me, m };
   }
@@ -369,7 +378,8 @@ export class PlayService {
 
   /** Resultado que pone el juez (lo aplica el teléfono del organizador). */
   async judgeResult(token, body) {
-    const { me, m } = await this.judgeMatch(token, body);
+    // Los ayudantes también ponen y confirman resultados.
+    const { me, m } = await this.judgeMatch(token, body, { helpers: true });
     if (m.is_bye) throw bad('Es un BYE.');
     const doubleLoss = body?.doubleLoss === true;
     const g1 = Number(body?.g1);
@@ -421,12 +431,12 @@ export class PlayService {
 
   // ───────────────────── Jueces del torneo ─────────────────────
 
-  /** Cuentas que pueden ser jueces (rol juez, organizador o administrador). */
+  /** Cuentas que pueden arbitrar un torneo (rol árbitro). */
   async candidates(token) {
     const me = await this.auth.authenticate(token);
     if (me.role !== 'admin' && me.role !== 'organizer') throw new ApiError(403, 'Solo organizadores.');
     const q = await this.db
-      .prepare("SELECT id, username, nickname, role, player_id AS playerId FROM accounts WHERE community_id = ? AND role IN ('judge', 'organizer', 'admin') ORDER BY nickname")
+      .prepare("SELECT id, username, nickname, role, player_id AS playerId FROM accounts WHERE community_id = ? AND role = 'judge' ORDER BY nickname")
       .bind(me.community_id)
       .all();
     return { accounts: q.results ?? [] };
@@ -444,14 +454,20 @@ export class PlayService {
     return { judges: q.results ?? [] };
   }
 
+  /**
+   * Árbitro del torneo: uno solo, elegido antes de empezar (sustituye al que
+   * hubiera). No puede jugar el torneo.
+   */
   async addJudge(token, tournamentId, body) {
     const me = await this.manager(token, tournamentId);
+    const t = await this.row(me.community_id, 'tournaments', tournamentId);
+    if (t.status !== 'draft') throw bad('El árbitro se elige antes de empezar el torneo.');
     const a = await this.db
       .prepare('SELECT id, role FROM accounts WHERE id = ? AND community_id = ?')
       .bind(body?.accountId ?? '', me.community_id)
       .first();
     if (!a) throw new ApiError(404, 'Esa cuenta no existe.');
-    if (!['judge', 'organizer', 'admin'].includes(a.role)) throw bad('Esa cuenta no tiene rol de juez.');
+    if (a.role !== 'judge') throw bad('Esa cuenta no tiene rol de árbitro.');
     // Un juez no puede jugar el torneo que arbitra.
     const acc = await this.db.prepare('SELECT player_id FROM accounts WHERE id = ?').bind(a.id).first();
     if (acc?.player_id) {
@@ -459,17 +475,22 @@ export class PlayService {
         .prepare("SELECT 1 AS x FROM sync_rows WHERE community_id = ? AND tbl = 'tournament_players' AND tournament_id = ? AND player_id = ? AND deleted = 0 AND json_extract(data, '$.deleted_at') IS NULL")
         .bind(me.community_id, tournamentId, acc.player_id)
         .first();
-      if (e) throw bad('Esa persona está inscrita como jugador en este torneo: un juez no puede jugarlo.');
+      if (e) throw bad('Esa persona está inscrita como jugador en este torneo: el árbitro no puede jugarlo.');
     }
-    await this.db
-      .prepare('INSERT OR IGNORE INTO tournament_staff (community_id, tournament_id, account_id, created_at) VALUES (?, ?, ?, ?)')
-      .bind(me.community_id, tournamentId, a.id, this.auth.now())
-      .run();
+    // Uno por torneo: sustituye al anterior.
+    await this.db.batch([
+      this.db.prepare('DELETE FROM tournament_staff WHERE tournament_id = ?').bind(tournamentId),
+      this.db
+        .prepare('INSERT INTO tournament_staff (community_id, tournament_id, account_id, created_at) VALUES (?, ?, ?, ?)')
+        .bind(me.community_id, tournamentId, a.id, this.auth.now()),
+    ]);
     return this.judges(token, tournamentId);
   }
 
   async removeJudge(token, tournamentId, accountId) {
-    await this.manager(token, tournamentId);
+    const me = await this.manager(token, tournamentId);
+    const t = await this.row(me.community_id, 'tournaments', tournamentId);
+    if (t.status !== 'draft') throw bad('El árbitro se cambia antes de empezar el torneo.');
     await this.db
       .prepare('DELETE FROM tournament_staff WHERE tournament_id = ? AND account_id = ?')
       .bind(tournamentId, accountId)

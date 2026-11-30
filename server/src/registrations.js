@@ -159,7 +159,7 @@ export class RegistrationService {
       .prepare('SELECT 1 AS x FROM tournament_staff WHERE tournament_id = ? AND account_id = ?')
       .bind(t.id, me.id)
       .first();
-    if (judge) throw bad('Eres juez de este torneo: un juez no puede jugarlo.');
+    if (judge) throw bad('Eres el árbitro de este torneo: el árbitro no puede jugarlo.');
     const deck = typeof body?.deckName === 'string' ? body.deckName.trim().slice(0, DECK_MAX) : '';
     if (!deck) throw bad('Elige tu mazo.');
     const auto = RegistrationService.autoAccept(t) && me.player_id;

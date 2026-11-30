@@ -220,7 +220,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   title: const Text('Avisos en el teléfono'),
                   subtitle: Text(
                     'Ronda nueva y tu mesa, quedan 5 minutos, tu rival reportó, inscripciones, '
-                    'llamadas al juez. Llegan mientras la app está abierta o recién cerrada '
+                    'llamadas al árbitro. Llegan mientras la app está abierta o recién cerrada '
                     '(sin servicios de Google).',
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),

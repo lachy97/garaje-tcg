@@ -50,23 +50,17 @@ async function setup() {
   return { call, admin, org, ayu, ana, leo, eva };
 }
 
-test('ayudante: lo asignan admin u organizador, como mucho 2', async () => {
-  const { call, admin, org, ayu, ana, leo, eva } = await setup();
-  let r = await call('POST', `/v1/admin/accounts/${ayu.account.id}/role`, { role: 'helper' }, org.token);
-  assert.equal(r.status, 200);
-  assert.equal(r.data.account.role, 'helper');
-  // El organizador no da otros roles.
-  assert.equal((await call('POST', `/v1/admin/accounts/${leo.account.id}/role`, { role: 'judge' }, org.token)).status, 403);
-  assert.equal((await call('POST', `/v1/admin/accounts/${ana.account.id}/role`, { role: 'helper' }, admin.token)).status, 200);
-  r = await call('POST', `/v1/admin/accounts/${leo.account.id}/role`, { role: 'helper' }, org.token);
-  assert.equal(r.status, 400);
-  assert.match(r.data.error, /2 ayudantes/);
-  // Quitar uno y poner otro.
+test('ayudante: lo asigna el organizador, sin límite', async () => {
+  const { call, org, ayu, ana, leo, eva } = await setup();
+  for (const a of [ayu, ana, leo, eva]) {
+    const r = await call('POST', `/v1/admin/accounts/${a.account.id}/role`, { role: 'helper' }, org.token);
+    assert.equal(r.status, 200);
+    assert.equal(r.data.account.role, 'helper');
+  }
   assert.equal((await call('POST', `/v1/admin/accounts/${ana.account.id}/role`, { role: 'player' }, org.token)).status, 200);
-  assert.equal((await call('POST', `/v1/admin/accounts/${eva.account.id}/role`, { role: 'helper' }, org.token)).status, 200);
 });
 
-test('ayudante: arbitra los torneos en juego, no su mesa, y no ve mazos ajenos si juega', async () => {
+test('ayudante: confirma resultados en los torneos en juego (no su mesa) y no ve mazos ajenos si juega', async () => {
   const { call, org, ayu } = await setup();
   await call('POST', `/v1/admin/accounts/${ayu.account.id}/role`, { role: 'helper' }, org.token);
   // Juez de todos los torneos en juego (no de los que están en inscripción).
@@ -78,8 +72,9 @@ test('ayudante: arbitra los torneos en juego, no su mesa, y no ve mazos ajenos s
   assert.equal(r.status, 200);
   r = await call('POST', '/v1/play/judge-result', { tournamentId: 't1', matchId: 'm2', g1: 2, gd: 0, g2: 0 }, ayu.token);
   assert.equal(r.status, 403);
-  assert.equal((await call('POST', '/v1/play/penalty', { tournamentId: 't1', playerId: 'py', penalty: 'warning' }, ayu.token)).status, 403);
-  assert.equal((await call('POST', '/v1/play/penalty', { tournamentId: 't1', playerId: 'pb', penalty: 'warning' }, ayu.token)).status, 200);
+  // Solo resultados: ni penalizaciones ni tiempo extra (eso es del árbitro).
+  assert.equal((await call('POST', '/v1/play/penalty', { tournamentId: 't1', playerId: 'pb', penalty: 'warning' }, ayu.token)).status, 403);
+  assert.equal((await call('POST', '/v1/play/extension', { tournamentId: 't1', matchId: 'm1', minutes: 5 }, ayu.token)).status, 403);
 
   // Juega t1: ve el torneo entero, pero sin los mazos de los demás.
   const rows = (await call('GET', '/v1/sync/pull?since=0', null, ayu.token)).data.rows;

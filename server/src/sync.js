@@ -224,6 +224,29 @@ export class SyncService {
                 r.playerId != null ? String(r.playerId) : null,
                 (r.tournamentId != null && tOwner.get(String(r.tournamentId))) || me.id),
       );
+      // Inscripción quitada o vuelta a poner en el teléfono del organizador:
+      // la solicitud desde la app lo refleja (si no, el jugador seguiría
+      // viéndose "inscrito" y el organizador podría volver a inscribirlo).
+      if (r.t === 'tournament_players' && !r.deleted && r.playerId && r.tournamentId) {
+        const gone = JSON.parse(r.data).deleted_at != null;
+        const nowMs = now;
+        if (gone) {
+          linked.push(
+            this.db
+              .prepare("UPDATE registrations SET status = 'cancelled', updated_at = ? WHERE tournament_id = ? AND player_id = ? AND status = 'cancel_requested'")
+              .bind(nowMs, String(r.tournamentId), String(r.playerId)),
+            this.db
+              .prepare("UPDATE registrations SET status = 'rejected', reason = ?, updated_at = ? WHERE tournament_id = ? AND player_id = ? AND status IN ('registered', 'accepted')")
+              .bind('el organizador te quitó del torneo', nowMs, String(r.tournamentId), String(r.playerId)),
+          );
+        } else {
+          linked.push(
+            this.db
+              .prepare("UPDATE registrations SET status = 'registered', reason = NULL, updated_at = ? WHERE tournament_id = ? AND player_id = ? AND status IN ('rejected', 'cancelled', 'pending', 'waitlist')")
+              .bind(nowMs, String(r.tournamentId), String(r.playerId)),
+          );
+        }
+      }
       // Ficha editada en el teléfono del organizador: la cuenta vinculada
       // toma su apodo y su teléfono (cuenta y ficha comparten esos datos).
       if (r.t === 'players' && !r.deleted) {
@@ -318,7 +341,7 @@ export class SyncService {
       const tq = await this.db
         .prepare(
           `SELECT id, owner_id, json_extract(data, '$.status') AS status, json_extract(data, '$.online_registration') AS online,
-                  json_extract(data, '$.list_visibility') AS lists
+                  json_extract(data, '$.list_visibility') AS lists, json_extract(data, '$.current_round') AS round
              FROM sync_rows WHERE community_id = ? AND tbl = 'tournaments' AND id IN (${chunk.map(() => '?').join(',')}) AND deleted = 0`,
         )
         .bind(community, ...chunk)
@@ -367,10 +390,11 @@ export class SyncService {
         owned.add(t.id);
         visible.add(t.id);
       }
-      // Terminados, y en inscripción con la inscripción desde la app abierta
-      // (a los organizadores solo les bajan los suyos: los demás no los
-      // pueden cambiar).
-      if (!isOrganizer && publicTournament(t)) visible.add(t.id);
+      // Terminados, en juego (los ve toda la comunidad, sin los mazos de los
+      // demás) y en inscripción con la inscripción desde la app abierta (a
+      // los organizadores solo les bajan los suyos: los demás no los pueden
+      // cambiar).
+      if (!isOrganizer && (publicTournament(t) || SyncService.live(t))) visible.add(t.id);
     }
     const enrolled = new Set();
     if (pid && !isOrganizer && tids.length) {
@@ -438,6 +462,9 @@ export class SyncService {
           // terminar") o abrió la inscripción (lo ve quien no está inscrito).
           const t = tinfo.get(tid);
           if (publicTournament(t) && (t.status === 'finished' || (!enrolled.has(tid) && !judged.has(tid)))) expand.add(tid);
+          // Empezó (ronda 1): quien no está inscrito no tenía la
+          // inscripción. Solo entonces, no en cada ronda.
+          else if (t?.status === 'swiss' && Number(t.round) === 1 && !enrolled.has(tid) && !judged.has(tid)) expand.add(tid);
         } else if (r.tbl === 'tournament_players' && pid && r.player_id === pid && SyncService.newEntry(r)) {
           // Lo acaban de inscribir.
           expand.add(tid);
@@ -612,6 +639,11 @@ export class SyncService {
   }
 
   /** Quita los mazos de los rivales de una fila (deja el propio). */
+  /** Torneo en juego (Swiss o Top Cut). */
+  static live(t) {
+    return Boolean(t) && (t.status === 'swiss' || t.status === 'topCut');
+  }
+
   static hideDecks(tbl, data, pid) {
     if (tbl === 'tournament_players') {
       if (data.player_id !== pid) data.deck_id = null;

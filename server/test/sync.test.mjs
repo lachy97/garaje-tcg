@@ -118,7 +118,8 @@ test('jugador: baja solo lo que puede ver', async () => {
   let r = await call('GET', '/v1/sync/pull?since=0', null, player.token);
   assert.equal(r.status, 200);
   const ids = r.data.rows.map((x) => x.id).sort();
-  assert.deepEqual(ids, ['d1', 'fin', 'm-fin', 'm-vivo', 'p1', 'p2', 'pen-mia', 'tp1', 'vivo'].sort());
+  // Los torneos en juego los ve toda la comunidad (1.21), también el ajeno.
+  assert.deepEqual(ids, ['ajeno', 'd1', 'fin', 'm-ajeno', 'm-fin', 'm-vivo', 'p1', 'p2', 'pen-mia', 'tp1', 'vivo'].sort());
   const p2 = r.data.rows.find((x) => x.id === 'p2');
   assert.equal(p2.data.nickname, 'Otro');
   assert.equal(p2.data.phone, null);
@@ -224,8 +225,9 @@ test('lecturas: no se completa otra vez un torneo que ya se veía', async () => 
     row('tournaments', 'tw', 1, { id: 'tw', status: 'swiss' }),
     row('matches', 'mw', 1, { id: 'mw', tournament_id: 'tw', player1_id: 'p3', player2_id: 'p4' }),
   ]);
+  // Torneo en juego: lo ve aunque no esté inscrito (1.21).
   const mid = await pull(next.seq);
-  assert.ok(!mid.rows.some((x) => x.id === 'mw'), 'aún no inscrito');
+  assert.ok(mid.rows.some((x) => x.id === 'mw'), 'en juego: lo ve toda la comunidad');
   await push([row('tournament_players', 'ew', 1, { id: 'ew', tournament_id: 'tw', player_id: 'p1', created_at: 5000, updated_at: 5000 })]);
   const late = await pull(mid.seq);
   assert.ok(late.rows.some((x) => x.id === 'mw'), 'inscripción nueva: torneo completo');

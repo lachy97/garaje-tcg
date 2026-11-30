@@ -50,7 +50,7 @@ test('/v1/poll: varias consultas y el latido en una sola petición', async () =>
   assert.equal(pub.status, 200);
   const ids = pub.data.rows.map((x) => x.id);
   assert.ok(ids.includes('t2'));
-  assert.ok(!ids.includes('t1')); // en juego y no es suyo: no
+  assert.ok(ids.includes('t1')); // en juego: lo ve toda la comunidad (1.21)
   const ana = pub.data.rows.find((x) => x.id === 'p1');
   assert.equal(ana.data.phone, null);
   assert.equal(ana.data.full_name, null);

@@ -180,7 +180,7 @@ test('hora de inicio: después no se pide plaza ni se da de baja; el juez no jue
   await call('POST', '/v1/tournaments/t1/judges', { accountId: leo.account.id }, org.token);
   const j = await call('POST', '/v1/registrations', { tournamentId: 't1', deckName: 'Goat' }, leo.token);
   assert.equal(j.status, 400);
-  assert.match(j.data.error, /juez/);
+  assert.match(j.data.error, /árbitro/);
 
   // Pasada la hora de inicio: ni pedir ni darse de baja.
   state.now += 2 * 3600 * 1000;
@@ -198,5 +198,79 @@ test('no se puede añadir como juez a quien juega el torneo', async () => {
   ] }, org.token);
   const r = await call('POST', '/v1/tournaments/t1/judges', { accountId: ana.account.id }, org.token);
   assert.equal(r.status, 400);
-  assert.match(r.data.error, /juez no puede/);
+  assert.match(r.data.error, /árbitro no puede/);
+});
+
+// 1.21: si el organizador quita al jugador antes de empezar, la solicitud lo
+// refleja y no vuelve a entrar solo; si lo vuelve a poner, queda inscrito.
+test('quitar del torneo antes de empezar: la solicitud deja de estar inscrita', async () => {
+  const { call, org, ana, tour } = await setup();
+  await tour({ online_registration: 1, auto_accept: 1 });
+  let r = await call('POST', '/v1/registrations', { tournamentId: 't1', deckName: 'Zombie' }, ana.token);
+  assert.equal(r.data.registration.status, 'accepted');
+  const id = r.data.registration.id;
+  // El teléfono del organizador la inscribe.
+  const entry = (changedAt, deleted) => call('POST', '/v1/sync/push', {
+    rows: [{ t: 'tournament_players', id: 'e-ana', changedAt, data: { id: 'e-ana', tournament_id: 't1', player_id: 'p-ana', deleted_at: deleted ? '2026-11-11T13:00:00.000Z' : null } }],
+  }, org.token);
+  await entry(10, false);
+  await call('POST', `/v1/registrations/${id}/done`, {}, org.token);
+  let mine = (await call('GET', '/v1/registrations/mine', null, ana.token)).data.registrations[0];
+  assert.equal(mine.status, 'registered');
+
+  // El organizador la quita: rechazada con motivo (no se vuelve a inscribir sola).
+  await entry(20, true);
+  mine = (await call('GET', '/v1/registrations/mine', null, ana.token)).data.registrations[0];
+  assert.equal(mine.status, 'rejected');
+  assert.match(mine.reason, /quitó/);
+  const todo = (await call('GET', '/v1/registrations/todo', null, org.token)).data.registrations;
+  assert.equal(todo.length, 0, 'nada que inscribir');
+
+  // Vuelve a ponerla a mano: inscrita otra vez.
+  await entry(30, false);
+  mine = (await call('GET', '/v1/registrations/mine', null, ana.token)).data.registrations[0];
+  assert.equal(mine.status, 'registered');
+
+  // Se borra ella: baja pedida → el teléfono la quita → cancelada.
+  r = await call('POST', `/v1/registrations/${id}/cancel`, {}, ana.token);
+  assert.equal(r.data.registration.status, 'cancel_requested');
+  // Un cambio cualquiera de su inscripción (p. ej. el cover) no deshace la baja.
+  await entry(35, false);
+  mine = (await call('GET', '/v1/registrations/mine', null, ana.token)).data.registrations[0];
+  assert.equal(mine.status, 'cancel_requested');
+  await entry(40, true);
+  mine = (await call('GET', '/v1/registrations/mine', null, ana.token)).data.registrations[0];
+  assert.equal(mine.status, 'cancelled');
+});
+
+test('árbitro: uno por torneo, se elige antes de empezar y no juega', async () => {
+  const { call, org, ana, leo, admin, tour } = await setup();
+  await tour({ online_registration: 1, auto_accept: 0 });
+  // Solo cuentas con rol árbitro.
+  let r = await call('POST', '/v1/tournaments/t1/judges', { accountId: leo.account.id }, org.token);
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /rol de árbitro/);
+  await call('POST', `/v1/admin/accounts/${leo.account.id}/role`, { role: 'judge' }, org.token);
+  const third = (await call('POST', '/v1/auth/register', { username: 'zoe', email: 'zoe@gmail.com', password: 'clave1234', nickname: 'Zoe' }));
+  const zoe = (await call('POST', '/v1/auth/verify', { email: 'zoe@gmail.com', code: third.data.devCode })).data.session;
+  await call('POST', `/v1/admin/accounts/${zoe.account.id}/role`, { role: 'judge' }, admin.token);
+  const cands = (await call('GET', '/v1/staff/candidates', null, org.token)).data.accounts;
+  assert.deepEqual(cands.map((a) => a.username).sort(), ['leo', 'zoe']);
+
+  r = await call('POST', '/v1/tournaments/t1/judges', { accountId: leo.account.id }, org.token);
+  assert.deepEqual(r.data.judges.map((j) => j.username), ['leo']);
+  // Elegir otro lo sustituye (uno solo).
+  r = await call('POST', '/v1/tournaments/t1/judges', { accountId: zoe.account.id }, org.token);
+  assert.deepEqual(r.data.judges.map((j) => j.username), ['zoe']);
+  // El árbitro no puede pedir plaza.
+  r = await call('POST', '/v1/registrations', { tournamentId: 't1', deckName: 'Goat' }, zoe.token);
+  assert.equal(r.status, 400);
+
+  // Empezado: ya no se cambia.
+  await tour({ online_registration: 1, status: 'swiss' }, 300);
+  r = await call('POST', '/v1/tournaments/t1/judges', { accountId: leo.account.id }, org.token);
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /antes de empezar/);
+  assert.equal((await call('POST', `/v1/tournaments/t1/judges/${zoe.account.id}/remove`, null, org.token)).status, 400);
+  void ana;
 });

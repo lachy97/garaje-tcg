@@ -29,7 +29,10 @@ async function setup() {
   const org2 = await account('org2', 'org2@gmail.com');
   const player = await account('jug', 'jug@gmail.com', 'Jugador Uno', '55512345');
   await call('POST', `/v1/admin/accounts/${org.account.id}/role`, { role: 'organizer' }, admin.token);
-  await call('POST', `/v1/admin/accounts/${org2.account.id}/role`, { role: 'organizer' }, admin.token);
+  // Un solo organizador por comunidad: org2 se queda como jugador.
+  const second = await call('POST', `/v1/admin/accounts/${org2.account.id}/role`, { role: 'organizer' }, admin.token);
+  assert.equal(second.status, 400);
+  assert.match(second.data.error, /Ya hay un organizador/);
   return { call, state, admin, org, org2, player };
 }
 
@@ -51,15 +54,25 @@ test('organizador: ve las cuentas y gestiona solo las de jugadores', async () =>
   assert.equal(code.status, 200);
   assert.ok(code.data.code);
 
-  // No puede tocar a otro organizador ni al administrador, ni cambiar roles.
-  for (const id of [org2.account.id, admin.account.id]) {
-    for (const what of ['verify', 'reset-code', 'delete']) {
-      const r = await call('POST', `/v1/admin/accounts/${id}/${what}`, {}, org.token);
-      assert.equal(r.status, 403, `${what} ${id}`);
-    }
-    assert.equal((await call('POST', `/v1/admin/accounts/${id}/player`, { playerId: 'x' }, org.token)).status, 403);
+  // No puede tocar al administrador ni darse otro rol; sí dar y quitar
+  // árbitro y ayudante a los jugadores, pero no organizador.
+  for (const what of ['verify', 'reset-code', 'delete']) {
+    const r = await call('POST', `/v1/admin/accounts/${admin.account.id}/${what}`, {}, org.token);
+    assert.equal(r.status, 403, what);
   }
-  assert.equal((await call('POST', `/v1/admin/accounts/${p}/role`, { role: 'judge' }, org.token)).status, 403);
+  assert.equal((await call('POST', `/v1/admin/accounts/${admin.account.id}/player`, { playerId: 'x' }, org.token)).status, 403);
+  assert.equal((await call('POST', `/v1/admin/accounts/${p}/role`, { role: 'organizer' }, org.token)).status, 403);
+  for (const role of ['judge', 'helper', 'player']) {
+    const r = await call('POST', `/v1/admin/accounts/${p}/role`, { role }, org.token);
+    assert.equal(r.status, 200, role);
+    assert.equal(r.data.account.role, role);
+  }
+  // Árbitro: lo sigue gestionando (cuenta, ficha).
+  await call('POST', `/v1/admin/accounts/${org2.account.id}/role`, { role: 'judge' }, org.token);
+  assert.equal((await call('POST', `/v1/admin/accounts/${org2.account.id}/verify`, {}, org.token)).status, 200);
+  // El árbitro no gestiona cuentas.
+  const j = (await call('POST', '/v1/auth/login', { identifier: 'org2', password: 'clave1234' })).data.session;
+  assert.equal((await call('GET', '/v1/admin/accounts', null, j.token)).status, 403);
 
   const del = await call('POST', `/v1/admin/accounts/${p}/delete`, {}, org.token);
   assert.equal(del.status, 200);

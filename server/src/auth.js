@@ -500,14 +500,14 @@ export class AuthService {
 
   /**
    * Cuenta [id] que [me] puede gestionar: el administrador, cualquiera; el
-   * organizador, solo las de rol jugador de su comunidad (no las de otros
-   * organizadores, jueces ni del administrador).
+   * organizador, las de su comunidad con rol jugador, ayudante o árbitro (no
+   * la del administrador ni la suya).
    */
   async managed(me, id) {
     const a = await this.byId(id);
     if (me.role === 'admin') return a;
-    if (a.community_id !== me.community_id || !['player', 'helper'].includes(a.role) || a.id === me.id) {
-      throw new ApiError(403, 'Solo puedes gestionar cuentas de jugadores (o ayudantes) de tu comunidad.');
+    if (a.community_id !== me.community_id || !R.COMMUNITY_ROLES.includes(a.role) || a.id === me.id) {
+      throw new ApiError(403, 'Solo puedes gestionar cuentas de jugadores, ayudantes y árbitros de tu comunidad.');
     }
     return a;
   }
@@ -525,27 +525,27 @@ export class AuthService {
   }
 
   /**
-   * Cambia el rol. El administrador, cualquiera. El organizador solo pasa
-   * cuentas de su comunidad entre Jugador y Ayudante. Como mucho
-   * [R.MAX_HELPERS] ayudantes por comunidad.
+   * Cambia el rol. El administrador, cualquiera (un solo organizador por
+   * comunidad). El organizador da y quita Jugador, Ayudante y Árbitro en su
+   * comunidad (sin límite de ayudantes ni de árbitros).
    */
   async setRole(token, id, { role }) {
     const me = await this.requireManager(token);
     if (!R.ROLES.includes(role)) throw bad('Rol no válido.');
-    if (me.role !== 'admin' && !['player', 'helper'].includes(role)) {
+    if (me.role !== 'admin' && !R.COMMUNITY_ROLES.includes(role)) {
       throw new ApiError(403, 'Solo el administrador puede dar ese rol.');
     }
     if (id === me.id && role !== me.role) {
       throw bad('No puedes cambiar tu propio rol.');
     }
     const a = await this.managed(me, id);
-    if (role === 'helper' && a.role !== 'helper') {
-      const n = await this.db
-        .prepare("SELECT COUNT(*) AS n FROM accounts WHERE community_id = ? AND role = 'helper' AND id <> ?")
+    if (role === 'organizer' && a.role !== 'organizer') {
+      const other = await this.db
+        .prepare("SELECT username FROM accounts WHERE community_id = ? AND role = 'organizer' AND id <> ? LIMIT 1")
         .bind(a.community_id, id)
         .first();
-      if ((n?.n ?? 0) >= R.MAX_HELPERS) {
-        throw bad(`Ya hay ${R.MAX_HELPERS} ayudantes en la comunidad: quítale el rol a uno antes.`);
+      if (other && R.MAX_ORGANIZERS <= 1) {
+        throw bad(`Ya hay un organizador en la comunidad (@${other.username}): cámbiale el rol antes.`);
       }
     }
     await this.db

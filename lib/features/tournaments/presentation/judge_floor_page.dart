@@ -89,7 +89,7 @@ class _TableTile extends ConsumerWidget {
       onTap: m.isBye
           ? null
           : own
-              ? () => showMessage(context, 'Es tu mesa: la arbitra otro juez o el organizador.')
+              ? () => showMessage(context, 'Es tu mesa: la arbitra el árbitro o el organizador.')
               : () => _actions(context, ref, p1, p2),
       child: Row(
         children: [
@@ -121,6 +121,9 @@ class _TableTile extends ConsumerWidget {
 
   Future<void> _actions(BuildContext context, WidgetRef ref, String p1, String p2) async {
     final m = match;
+    // El ayudante solo pone y confirma resultados (tiempo extra y
+    // penalizaciones son del árbitro y del organizador).
+    final helperOnly = ref.read(permissionsProvider).role == AppRole.helper;
     final what = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
@@ -134,12 +137,14 @@ class _TableTile extends ConsumerWidget {
               title: const Text('Poner resultado'),
               onTap: () => Navigator.pop(ctx, 'result'),
             ),
+            if (!helperOnly)
             ListTile(
               leading: const Icon(Icons.more_time),
               title: const Text('Tiempo extra'),
               subtitle: Text(m.extraMinutes > 0 ? 'Ahora: +${m.extraMinutes} min' : 'Sin tiempo extra'),
               onTap: () => Navigator.pop(ctx, 'time'),
             ),
+            if (!helperOnly)
             ListTile(
               leading: const Icon(Icons.gavel),
               title: const Text('Penalización'),

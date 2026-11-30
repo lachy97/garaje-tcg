@@ -119,7 +119,7 @@ class _PlayAlertsPanelState extends ConsumerState<PlayAlertsPanel> {
         PlayKind.judge => (
             Icons.campaign,
             AppColors.loss,
-            '${table(a)}${a.nickname ?? '?'} llama al juez',
+            '${table(a)}${a.nickname ?? '?'} llama al árbitro',
             [if (a.note != null) '"${a.note}"', _ago(a.createdAt)].join(' · '),
           ),
         PlayKind.drop => (

@@ -19,7 +19,7 @@ enum AppRole {
 
   /// Ayuda en los torneos donde el organizador lo añade (usa la licencia del
   /// organizador del torneo).
-  judge('Juez'),
+  judge('Árbitro'),
 
   /// Ayudante (como mucho 2 por comunidad): juez de todos los torneos en
   /// juego, sin que el organizador lo añada, y además puede jugarlos (no

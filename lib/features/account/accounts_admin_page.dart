@@ -77,7 +77,7 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
                 NeonCard(
                   onTap: () => perms.canManageAccount(a.role)
                       ? _edit(context, ref, a, players)
-                      : showMessage(context, 'Solo el administrador cambia las cuentas de ${a.role.label.toLowerCase()}.'),
+                      : showMessage(context, 'Solo el administrador cambia las cuentas de ${a.role == AppRole.admin ? 'administrador' : 'organizador'}.'),
                   child: Row(
                     children: [
                       Expanded(
@@ -280,8 +280,11 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(r.label),
-                            if (r == AppRole.helper)
-                              Text('Juez de todos los torneos en juego y puede jugarlos (máx. 2)',
+                            if (r == AppRole.helper || r == AppRole.judge)
+                              Text(
+                                  r == AppRole.helper
+                                      ? 'Confirma resultados en los torneos en juego y puede jugarlos'
+                                      : 'Se elige uno por torneo, antes de empezar; no juega ese torneo',
                                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                           ],
                         ),

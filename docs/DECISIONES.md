@@ -695,3 +695,27 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Resultados con victoria, empate y derrota en verde, ámbar y rojo apagados, iguales en todos (`AppColors.win` ya no es el acento).
   - El top 8 del ranking va en un degradado del acento.
 - **Imágenes que se comparten**: salen con la variante oscura del tema elegido (`AppColors.exportPalette`) en lugar del neón fijo. Los temas de la calculadora no cambian.
+
+## Roles, árbitro, torneos en juego para todos y bajas antes de empezar (29/11) — servidor 1.21.0, app 0.3.3 (5)
+- **Torneos en juego para toda la comunidad**: los jugadores (y visitantes) ven los torneos en juego aunque no estén inscritos (Rondas y Clasificación), igual que los inscritos y sin los mazos de los demás.
+  - El servidor los envía. Para no gastar lecturas, el torneo se completa una sola vez, al generar la ronda 1, no en cada ronda.
+  - En Torneos aparecen junto a los suyos.
+- **Jerarquía de roles**:
+  - **Administrador**: todo; es el único que da o quita el rol de organizador.
+  - **Organizador**: uno por comunidad (el servidor rechaza un segundo). En su comunidad confirma y borra cuentas, vincula fichas, da el código de contraseña y da o quita los roles **Árbitro** y **Ayudante** a cualquier jugador. No toca la cuenta del administrador.
+  - **Árbitro** (antes "Juez"; internamente sigue siendo `judge`):
+    - Puede haber varios en la comunidad, pero cada torneo tiene **uno solo**, elegido **antes de empezar** (Jugadores → Opciones → Árbitro → Elegir/Cambiar). Elegir otro lo sustituye.
+    - Empezado el torneo ya no se cambia.
+    - No puede jugar el torneo que arbitra.
+    - Solo salen como candidatas las cuentas con rol Árbitro.
+    - No gestiona cuentas.
+  - **Ayudante**:
+    - Sin límite.
+    - En todos los torneos en juego de su comunidad ve los avisos y **pone y confirma resultados** (no los de su mesa). Tiempo extra y penalizaciones quedan para el árbitro y el organizador.
+    - Puede jugar el torneo; mientras juega, no ve los mazos de los demás.
+- **Quitar a un jugador antes de empezar**:
+  - Cuando el organizador lo quita (o lo quita el check-in), su solicitud desde la app pasa a "Rechazada: el organizador te quitó del torneo". Antes seguía como "inscrito" en el teléfono del jugador. El servidor lo hace al recibir la inscripción borrada.
+  - Si lo vuelve a poner, la solicitud vuelve a "inscrito".
+  - Si el jugador se borra él (baja pedida), un cambio cualquiera de su inscripción (cover, check-in) ya no deshace la baja. Al quitarlo, la solicitud queda "cancelada".
+- **Generar la ronda 1**: antes se sincroniza (hasta 12 s), para aplicar las altas y bajas de última hora; el check-in usa la lista ya actualizada. Antes, un jugador que se borraba poco antes podía quedar emparejado.
+- **Torneo que lleva otro teléfono**: este teléfono ya no aplica las solicitudes aceptadas ni las bajas (ni desde el aviso). Antes las marcaba como hechas sin que se subieran, y el jugador quedaba inscrito o fuera solo en el servidor.

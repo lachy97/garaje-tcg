@@ -347,7 +347,11 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
   /// Si el servidor aún no tiene esta función (versión anterior), se ignora.
   Future<void> _applyRegistrations(Session session, HttpAuthApi api) async {
     try {
-      await applyAcceptedRegistrations(_db, RegistrationsApi(api, session));
+      await applyAcceptedRegistrations(
+        _db,
+        RegistrationsApi(api, session),
+        lockedHere: (id) => ref.read(controlsProvider)[id]?.locked ?? false,
+      );
     } on AuthNetworkException {
       rethrow;
     } catch (_) {

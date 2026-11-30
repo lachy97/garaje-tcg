@@ -56,7 +56,7 @@ class TournamentsPage extends ConsumerWidget {
     final tournaments = perms.canCreateTournaments
         ? all
         : all.whenData((list) {
-            // Los suyos (inscrito o juez) y, para que la app no se vea vacía,
+            // Los suyos (inscrito o árbitro), los que están en juego y, para que la app no se vea vacía,
             // los últimos torneos terminados de la comunidad.
             var finished = 0;
             return [
@@ -64,6 +64,10 @@ class TournamentsPage extends ConsumerWidget {
                 if (!openIds.contains(t.id) &&
                     ((mine?.contains(t.id) ?? false) ||
                         judging.contains(t.id) ||
+                        // En juego: los ve toda la comunidad (sin los mazos
+                        // de los demás), esté inscrito o no.
+                        t.status == TournamentStatus.swiss ||
+                        t.status == TournamentStatus.topCut ||
                         // Visitante: también los que tienen la inscripción abierta.
                         (perms.visitor && t.status == TournamentStatus.draft && t.onlineRegistration) ||
                         (t.status == TournamentStatus.finished && finished++ < 10)))

@@ -102,13 +102,13 @@ class _TableActionsState extends ConsumerState<TableActions> {
   Future<void> _judge() => _run((api) async {
         final note = await promptText(
           context,
-          title: 'Llamar al juez',
+          title: 'Llamar al árbitro',
           label: '¿Qué pasa? (opcional)',
           confirm: 'Llamar',
         );
         if (note == null) throw const ActionCancelled();
         await api.judge(i.tournamentId, matchId: i.matchId, note: note.trim());
-      }, 'El juez ya está avisado');
+      }, 'El árbitro ya está avisado');
 
 
   @override
@@ -152,7 +152,7 @@ class _TableActionsState extends ConsumerState<TableActions> {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => _run((api) => api.answer(report.id, ok: false),
-                        'Avisado: el juez lo revisará'),
+                        'Avisado: el árbitro lo revisará'),
                     child: Text('No es correcto', style: TextStyle(color: AppColors.loss)),
                   ),
                 ),
@@ -169,7 +169,7 @@ class _TableActionsState extends ConsumerState<TableActions> {
             children.add(_line('Confirmado por los dos: ${s.outcome(asP1: i.iAmP1)}. '
                 'Aparecerá cuando sincronice el organizador.', AppColors.neon));
           case PlayStatus.disputed:
-            children.add(_line('Los resultados no coinciden: el juez lo revisará.', AppColors.loss));
+            children.add(_line('Los resultados no coinciden: el árbitro lo revisará.', AppColors.loss));
             children.add(TextButton(onPressed: _report, child: const Text('Corregir mi resultado')));
           default:
             break;
@@ -181,7 +181,7 @@ class _TableActionsState extends ConsumerState<TableActions> {
         children: [
           Icon(Icons.campaign, size: 18, color: AppColors.draw),
           const SizedBox(width: 6),
-          Expanded(child: _line('El juez está avisado.', AppColors.draw)),
+          Expanded(child: _line('El árbitro está avisado.', AppColors.draw)),
           TextButton(
             onPressed: _busy ? null : () => _run((api) => api.cancel(judge.id), 'Llamada cancelada'),
             child: const Text('Cancelar'),
@@ -226,7 +226,7 @@ class _TableActionsState extends ConsumerState<TableActions> {
                 TextButton.icon(
                   onPressed: _busy ? null : _judge,
                   icon: const Icon(Icons.campaign_outlined, size: 18),
-                  label: const Text('Llamar al juez'),
+                  label: const Text('Llamar al árbitro'),
                 ),
             ],
           ),

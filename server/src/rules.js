@@ -11,9 +11,11 @@ export const LOGIN_FAIL_MINUTES = 15;
 
 export const ROLES = ['admin', 'organizer', 'judge', 'helper', 'player'];
 
-/** Ayudantes por comunidad (rol "helper": juez de todos los torneos en juego,
- * y puede jugarlos). */
-export const MAX_HELPERS = 2;
+/** Roles que el organizador da y quita en su comunidad (árbitro = 'judge'). */
+export const COMMUNITY_ROLES = ['player', 'helper', 'judge'];
+
+/** Organizadores por comunidad. */
+export const MAX_ORGANIZERS = 1;
 
 export const normalizeUsername = (s) => String(s ?? '').trim().toLowerCase();
 export const normalizeEmail = (s) =>

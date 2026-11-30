@@ -322,7 +322,7 @@ class _MyTableCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     i.score == null
-                        ? 'Sin resultado todavía${i.extraMinutes > 0 ? ' · +${i.extraMinutes} min del juez' : ''}'
+                        ? 'Sin resultado todavía${i.extraMinutes > 0 ? ' · +${i.extraMinutes} min del árbitro' : ''}'
                         : 'Resultado: ${i.score}',
                     style: TextStyle(
                         fontWeight: FontWeight.w700,

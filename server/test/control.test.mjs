@@ -31,7 +31,8 @@ async function setup() {
   const org = await account('org', 'org@gmail.com');
   const otro = await account('otro', 'otro@gmail.com');
   await call('POST', `/v1/admin/accounts/${org.account.id}/role`, { role: 'organizer' }, admin.token);
-  await call('POST', `/v1/admin/accounts/${otro.account.id}/role`, { role: 'organizer' }, admin.token);
+  // Un solo organizador por comunidad (1.21): el otro es árbitro.
+  await call('POST', `/v1/admin/accounts/${otro.account.id}/role`, { role: 'judge' }, admin.token);
   return { call, state, admin, org, otro };
 }
 
@@ -50,10 +51,8 @@ test('el teléfono que sube un torneo lo lleva; otro teléfono toma el control',
   assert.equal(r.data.controls[0].deviceName, 'Teléfono A');
   assert.equal(r.data.controls[0].canTake, true);
 
-  // Otro organizador (p. ej. juez del torneo): solo consulta.
-  r = await call('POST', '/v1/control/beat', { tournamentIds: ['t1'] }, otro.token, 'C');
-  assert.equal(r.data.controls[0].mine, false);
-  assert.equal(r.data.controls[0].canTake, false);
+  // Otra cuenta (árbitro): no lleva torneos.
+  assert.equal((await call('POST', '/v1/control/beat', { tournamentIds: ['t1'] }, otro.token, 'C')).status, 403);
 
   // Otra cuenta no puede tomarlo.
   assert.equal((await call('POST', '/v1/control/take', { tournamentId: 't1' }, otro.token, 'C')).status, 403);

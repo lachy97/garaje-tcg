@@ -10,6 +10,7 @@ import '../../../../core/db/app_database.dart';
 import '../../../../core/db/database_provider.dart';
 import '../../../../core/notify/app_notifier.dart';
 import '../../../../core/registrations/registrations.dart';
+import '../../../../core/sync/control.dart';
 import '../../../../core/sync/sync_service.dart';
 import '../../../players/presentation/players_page.dart' show playersProvider;
 
@@ -42,6 +43,11 @@ Future<void> handleRequestAction(ProviderContainer c, String action) async {
     if (!accept) {
       await api.reject(rid);
       await tell('Solicitud rechazada', '${r.nickname} no entra en el torneo.');
+      return;
+    }
+    // Lo lleva otro teléfono: allí se inscribe (aquí no se subiría).
+    if (c.read(controlsProvider)[tid]?.locked ?? false) {
+      await tell('Lo lleva otro teléfono', 'Acepta a ${r.nickname} desde el teléfono que lleva el torneo.');
       return;
     }
     final db = c.read(databaseProvider);

@@ -8,6 +8,7 @@ import '../../../../core/auth/auth_providers.dart';
 import '../../../../core/db/app_database.dart';
 import '../../../../core/db/daos/tournaments_dao.dart';
 import '../../../../core/db/database_provider.dart';
+import '../../../../core/sync/sync_service.dart';
 import '../../../decks/presentation/decks_page.dart';
 import '../../application/tournament_service.dart';
 import '../../domain/tournament_rules.dart';
@@ -717,10 +718,22 @@ class _AdvanceFab extends ConsumerWidget {
           : () => onRun(() async {
                 var fixed = const <(String, String?)>[];
                 var tables = const <String, int>{};
+                var regs = registered;
+                if (firstRound) {
+                  // Antes de cerrar la inscripción: se aplican las últimas
+                  // altas y bajas desde la app (un jugador que se borró a
+                  // última hora no debe quedar en el torneo). Sin conexión,
+                  // se sigue con lo que hay.
+                  try {
+                    await ref.read(syncControllerProvider.notifier).sync().timeout(const Duration(seconds: 12));
+                  } catch (_) {}
+                  regs = await ref.read(tournamentsDaoProvider).registeredPlayers(t.id);
+                  if (!context.mounted) throw const ActionCancelled();
+                }
                 if (firstRound && t.checkIn) {
                   // Check-in: quitar a los que no lo hicieron (no llegaron).
                   final missing = [
-                    for (final r in registered)
+                    for (final r in regs)
                       if (!r.entry.checkedIn && !r.entry.dropped) r,
                   ];
                   if (missing.isNotEmpty) {
