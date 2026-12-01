@@ -1,9 +1,13 @@
 allprojects {
     repositories {
-        // Espejos de Aliyun (Google Maven y Maven Central). dl.google.com
-        // bloquea las descargas desde Cuba; los oficiales quedan como respaldo.
-        maven { url = uri("https://maven.aliyun.com/repository/google") }
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        // Espejos de Aliyun (Google Maven y Maven Central) solo en el PC:
+        // dl.google.com bloquea las descargas desde Cuba. En GitHub Actions
+        // (CI=true) se usan los oficiales: si Aliyun falla (502), Gradle lo
+        // desactiva y la compilación se cae sin probar los demás.
+        if (System.getenv("CI") != "true") {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
+        }
         google()
         mavenCentral()
     }
