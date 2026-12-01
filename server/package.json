@@ -22,7 +22,9 @@
     "db:lecturas": "wrangler d1 execute garage-tcg --remote --file=migrations/0009_lecturas.sql",
     "insights": "wrangler d1 insights garage-tcg --sort-by reads --limit 15",
     "db:ajustes": "wrangler d1 execute garage-tcg --remote --file=migrations/0010_ajustes.sql",
-    "db:fechas": "wrangler d1 execute garage-tcg --remote --file=migrations/0011_fechas.sql"
+    "db:fechas": "wrangler d1 execute garage-tcg --remote --file=migrations/0011_fechas.sql",
+    "db:chain:ver": "wrangler d1 execute garage-tcg --remote --file=migrations/0012_chain_blackwing_ver.sql",
+    "db:chain": "wrangler d1 execute garage-tcg --remote --file=migrations/0012_chain_blackwing.sql"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"
