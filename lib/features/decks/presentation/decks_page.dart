@@ -248,16 +248,17 @@ class _TierTab extends ConsumerWidget {
             else ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: TierBoardView(decks: decks),
+                child: TierBoardView(decks: decks, onTapDeck: onTapDeck),
               ),
-              if (canEditTiers)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Text(
-                    'Toca el cuadro de color de un tier para cambiar su texto o su color.',
-                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
-                  ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                child: Text(
+                  canEditTiers
+                      ? 'Toca un mazo para ver sus estadísticas, o el cuadro de color de un tier para cambiar su texto o su color.'
+                      : 'Toca un mazo para ver sus estadísticas.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
+              ),
               const SectionLabel('Tabla de mazos'),
               DeckTierTable(decks: decks, onTapDeck: onTapDeck),
               Padding(
@@ -265,11 +266,10 @@ class _TierTab extends ConsumerWidget {
                 child: Text(
                   '$deckLegend.\n\n'
                   'Los torneos sin Top Cut (menos de 6 jugadores) no cuentan para la conversión.\n'
-                  'Tier según los puntos del mejor mazo: S ≥ 75 % · A ≥ 50 % · B ≥ 25 % · C el resto · '
-                  'Rogue/Local = ningún Top Cut.\n'
-                  'Después del desempate: Tops → winrate ajustado → inscripciones → presencia. '
+                  'Tiers por el Poder: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto. Rogue/Local = 3 o más '
+                  'inscripciones y ningún Top Cut. Pocos datos = menos de 3 inscripciones.\n'
                   'Solo cuentan torneos terminados. Desliza la tabla para ver todas las columnas; '
-                  'toca un mazo para ver su ficha y el desglose de su desempate.',
+                  'toca un mazo (en la tabla o en la tier list) para ver sus estadísticas y el desglose de su Poder.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ),

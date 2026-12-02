@@ -89,11 +89,15 @@ class TierBoard extends StatelessWidget {
     required this.styles,
     required this.metrics,
     this.onEditTier,
+    this.onTapDeck,
   });
 
   final List<DeckSeasonStats> decks;
   final Map<DeckTier, TierStyle> styles;
   final TierBoardMetrics metrics;
+
+  /// Si no es null, tocar un mazo abre sus estadísticas (solo en pantalla).
+  final void Function(DeckSeasonStats deck)? onTapDeck;
 
   /// Si no es null, tocar la etiqueta de un tier permite editarla.
   final void Function(DeckTier tier)? onEditTier;
@@ -161,7 +165,20 @@ class TierBoard extends StatelessWidget {
               child: Wrap(
                 spacing: m.gap,
                 runSpacing: m.gap,
-                children: [for (final d in list) DeckTile(deck: d, size: m.tile)],
+                children: [
+                  for (final d in list)
+                    if (onTapDeck == null)
+                      DeckTile(deck: d, size: m.tile)
+                    else
+                      Semantics(
+                        button: true,
+                        label: 'Estadísticas de ${d.name}',
+                        child: GestureDetector(
+                          onTap: () => onTapDeck!(d),
+                          child: DeckTile(deck: d, size: m.tile),
+                        ),
+                      ),
+                ],
               ),
             ),
           ),
@@ -253,9 +270,12 @@ class DeckTile extends StatelessWidget {
 
 /// Tier list de la pantalla de mazos (ocupa el ancho; etiquetas editables).
 class TierBoardView extends ConsumerWidget {
-  const TierBoardView({super.key, required this.decks});
+  const TierBoardView({super.key, required this.decks, this.onTapDeck});
 
   final List<DeckSeasonStats> decks;
+
+  /// Tocar un mazo: sus estadísticas.
+  final void Function(DeckSeasonStats deck)? onTapDeck;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -265,6 +285,7 @@ class TierBoardView extends ConsumerWidget {
         decks: decks,
         styles: styles,
         metrics: TierBoardMetrics.forWidth(c.maxWidth),
+        onTapDeck: onTapDeck,
         // Cambiar texto y color de los tiers: quien lleva los torneos.
         onEditTier: ref.watch(permissionsProvider).canCreateTournaments
             ? (t) => showTierStyleDialog(context, ref, t)
@@ -299,9 +320,11 @@ Future<void> showTierStyleDialog(BuildContext context, WidgetRef ref, DeckTier t
         final preview = TierStyle(text.text.trim().isEmpty ? tier.label : text.text.trim(), color);
         return AlertDialog(
           actionsOverflowButtonSpacing: 10,
-          title: Text(tier == DeckTier.rogue
-              ? 'Etiqueta de Rogue/Local'
-              : 'Etiqueta del tier ${tier.label}'),
+          title: Text(switch (tier) {
+            DeckTier.rogue => 'Etiqueta de Rogue/Local',
+            DeckTier.few => 'Etiqueta de Pocos datos',
+            _ => 'Etiqueta del tier ${tier.label}',
+          }),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -481,8 +504,9 @@ class TierListPoster extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '${decks.length} mazos · Tier según los puntos de ranking respecto al mejor mazo · '
-                  'En cada fila, ordenados por puesto (puntos y, a igualdad, Tops, winrate y uso).',
+                  '${decks.length} mazos · Tier según el Poder (conversión, winrate, rendimiento e impacto '
+                  'frente al mazo promedio) · S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · Rogue/Local: '
+                  'sin Top Cut · Pocos datos: menos de 3 inscripciones.',
                   style: const TextStyle(fontSize: 14, color: muted),
                 ),
               ),

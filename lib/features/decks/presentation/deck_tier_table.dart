@@ -6,7 +6,7 @@ import '../../../app/widgets/neon_table.dart';
 import '../../../app/widgets/table_export.dart';
 import '../domain/deck_stats.dart';
 import '../domain/tier_style.dart';
-import '../../ranking/presentation/ranking_table.dart' show fmt2, pct;
+import '../../ranking/presentation/ranking_table.dart' show pct;
 import 'deck_image.dart';
 
 Color tierColor(DeckTier t) => switch (t) {
@@ -14,7 +14,9 @@ Color tierColor(DeckTier t) => switch (t) {
       DeckTier.a => AppColors.leaf,
       DeckTier.b => AppColors.draw,
       DeckTier.c => AppColors.textSecondary,
+      DeckTier.d => AppColors.textSecondary,
       DeckTier.rogue => AppColors.textDisabled,
+      DeckTier.few => AppColors.textDisabled,
     };
 
 /// Cuadrado con la etiqueta del tier (texto y color editables; si el texto
@@ -79,10 +81,12 @@ class DeckTierTable extends StatelessWidget {
     NeonColumn('#', width: 32, align: TextAlign.start),
     NeonColumn('Tier', width: 44),
     NeonColumn('Mazo', width: 140, align: TextAlign.start, flex: true),
-    NeonColumn('Pts', width: 52),
-    NeonColumn('Desemp.', width: 70),
+    NeonColumn('Poder', width: 58),
+    NeonColumn('Conv.', width: 52),
+    NeonColumn('WR aj.', width: 56),
+    NeonColumn('Rend.', width: 52),
+    NeonColumn('Imp.', width: 52),
     NeonColumn('Tops', width: 44),
-    NeonColumn('WR aj.', width: 60),
     NeonColumn('Uso', width: 42),
     NeonColumn('Pres.', width: 52),
     NeonColumn('Jug.', width: 42),
@@ -91,26 +95,25 @@ class DeckTierTable extends StatelessWidget {
     NeonColumn('D', width: 34),
     NeonColumn('E', width: 34),
     NeonColumn('WR%', width: 52),
-    NeonColumn('Conv.', width: 54),
     NeonColumn('Tít.', width: 40),
     NeonColumn('Mejor', width: 50),
+    NeonColumn('Pts', width: 48),
   ];
 
-  /// Columnas para imagen (la tier list ya no exporta la tabla, se mantiene
-  /// por si se vuelve a usar).
+  /// Columnas para imagen (≤ 720).
   static const exportColumns = [
     NeonColumn('#', width: 30, align: TextAlign.start),
     NeonColumn('Tier', width: 44),
     NeonColumn('Mazo', width: 110, align: TextAlign.start, flex: true),
-    NeonColumn('Pts', width: 48),
-    NeonColumn('Desemp', width: 62),
-    NeonColumn('Tops', width: 46),
+    NeonColumn('Poder', width: 58),
+    NeonColumn('Conv', width: 50),
     NeonColumn('WRaj', width: 52),
+    NeonColumn('Rend', width: 50),
+    NeonColumn('Imp', width: 50),
+    NeonColumn('Tops', width: 46),
     NeonColumn('Uso', width: 42),
-    NeonColumn('Pres', width: 50),
     NeonColumn('PJ', width: 40),
     NeonColumn('WR%', width: 54),
-    NeonColumn('Conv', width: 52),
     NeonColumn('Tít', width: 36),
     NeonColumn('Mejor', width: 52),
   ];
@@ -147,13 +150,15 @@ class DeckTierTable extends StatelessWidget {
                   ),
                 ],
               ),
-              Text('${d.points}', style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
-              Text(d.breakdown == null ? '—' : fmt2(d.breakdown!.total),
-                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(d.breakdown == null ? '—' : f1(d.breakdown!.power),
+                  style: TextStyle(fontWeight: FontWeight.w900, color: AppColors.neon)),
+              Text(d.breakdown == null ? '—' : f1(d.breakdown!.conversion)),
+              Text(d.breakdown == null ? '—' : f1(d.breakdown!.winrate)),
+              Text(d.breakdown == null ? '—' : f1(d.breakdown!.performance)),
+              Text(d.breakdown == null ? '—' : pct(d.breakdown!.impactPct, decimals: 1)),
               Text('${d.topCuts}'),
-              Text(pct(d.adjustedWinrate, decimals: 1)),
               Text('${d.entries}'),
-              Text(_pct(d.presence)),
+              if (!forExport) Text(_pct(d.presence)),
               if (!forExport) Text('${d.pilots.length}'),
               Text('${d.played}'),
               if (!forExport) ...[
@@ -162,12 +167,12 @@ class DeckTierTable extends StatelessWidget {
                 Text('${d.draws}', style: TextStyle(color: AppColors.draw)),
               ],
               Text(d.played == 0 ? '—' : '${(d.winrate * 100).toStringAsFixed(0)}%'),
-              Text(d.tcEntries == 0 ? '—' : _pct(d.conversion)),
               Text('${d.titles}',
                   style: TextStyle(
                       fontWeight: d.titles > 0 ? FontWeight.w900 : null,
                       color: d.titles > 0 ? AppColors.neon : null)),
               Text(d.bestPosition == null ? '—' : '${d.bestPosition}º'),
+              if (!forExport) Text('${d.points}'),
             ],
           ),
       ],
@@ -177,9 +182,12 @@ class DeckTierTable extends StatelessWidget {
 
 String _pct(double v) => '${(v * 100).round()}%';
 
-const deckLegend = 'Orden: Pts = puntos de ranking ganados con el mazo y, a igualdad, Desemp. = Tops 40 % + '
-    'winrate ajustado 35 % + inscripciones 25 % (cada uno respecto al mejor mazo), como el ranking de jugadores · '
-    'Tier por puntos respecto al mejor mazo · Tops = entradas al Top Cut · WR aj. = winrate sin espejos ajustado '
-    'a las partidas jugadas · Uso = inscripciones · Pres = % de inscripciones con el mazo · Jug = jugadores '
-    'distintos · PJ/V/D/E partidas sin espejos · Conv = Tops ÷ inscripciones en torneos con Top Cut · '
-    'Tít = torneos ganados';
+/// "63,7".
+String f1(double v) => v.toStringAsFixed(1).replaceAll('.', ',');
+
+const deckLegend = 'Poder = Conversión 35 % + Winrate 30 % + Rendimiento 20 % + Impacto 15 %, cada uno comparado '
+    'con el mazo promedio de la temporada (50 = promedio; cada 10 = un escalón) · Conv. = Top Cuts frente a lo '
+    'esperado (esperado = 50, el doble = 100) · WR aj. = winrate sin espejos ajustado a las partidas · Rend. = '
+    'puntos frente a los del campeón de cada torneo (media = 50) · Imp. = % de todos los Top Cut de la temporada · '
+    'Uso = inscripciones · Pres. = % de inscripciones · Jug. = jugadores distintos · PJ/V/D/E sin espejos · '
+    'Tít. = torneos ganados · Pts = puntos de ranking ganados con el mazo';

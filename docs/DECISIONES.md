@@ -755,3 +755,20 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Prueba: `test/data_fixes_test.dart`.
 - **No llegó a aplicarse desde el teléfono** (Lachy seguía con Blackwing). Lo más probable: el servidor solo acepta cambios de un torneo desde el teléfono que lo lleva (`tournament_control`), y ese no era el que hizo la corrección, así que se rechazó y el teléfono volvió a bajar lo del servidor. (Por lo mismo, cambiarlo a mano desde otro teléfono tampoco habría servido.)
   - **Arreglo en el servidor**: `server/migrations/0012_chain_blackwing.sql` (`npm.cmd run db:chain`) cambia en D1 la inscripción de Lachy Lawton en el torneo del 08/11 y el mazo de su lado en todas sus partidas a Chain-Blackwing (el id del mazo que ya subió la app), con un seq nuevo para que todos los teléfonos lo bajen. Si el mazo no está en el servidor, no cambia nada. Antes y después, `npm.cmd run db:chain:ver` (solo consulta) muestra el mazo, la ficha, el torneo y el mazo actual de la inscripción.
+
+## Tier list por el Poder del mazo (01/12) — app 0.3.7 (9), servidor sin cambios
+- **Por qué**: se compararon con los datos reales de T4 2026 la tier list anterior (puntos y desempate), las 4 fórmulas propuestas por ChatGPT y una propia. Las de ChatGPT premiaban a mazos jugados una sola vez (Chain-Blackwing primero) y, con su escala fija (S ≥ 90…), dejaban más del 80 % de los mazos en F. Se eligió la "mejorada v2" (decisión de Lachy). El ranking de jugadores no cambia.
+- **Poder** (`DeckStats.scoreAll`, `deck_stats.dart`):
+  - **Conversión**: (Tops + 5 × esperada) ÷ (inscripciones en torneos con Top Cut + 5). La esperada es la media de plazas ÷ inscritos de sus torneos. Escala: lo esperado = 50, el doble = 100 (tope 100).
+  - **Winrate**: (V + ½E + 10) ÷ (PJ + 20), sin espejos.
+  - **Rendimiento**: en cada inscripción, puntos de ranking ÷ puntos del campeón de ese torneo × 100. Se promedia con 5 inscripciones imaginarias a la media de la temporada. Escala: la media = 50, el doble = 100 (tope 100).
+  - **Impacto**: % de todos los Top Cut de la temporada que se llevó el mazo; en la fórmula, su raíz.
+  - Cada dato se compara con el mazo promedio (media y desviación típica ponderadas por inscripciones, entre los mazos con 3 o más). Suma: Conversión 0,35 + Winrate 0,30 + Rendimiento 0,20 + Impacto 0,15. La suma se vuelve a escalar: **Poder = 50 + 10 × (suma − media) ÷ desviación**. 50 = mazo promedio; cada 10 = un escalón.
+- **Tiers** (en este orden): **S** ≥ 58 · **A** ≥ 54 · **B** ≥ 50 · **C** ≥ 45 · **D** el resto · **Rogue/Local** = 3 o más inscripciones y ningún Top Cut · **Pocos datos** = menos de 3 inscripciones (decisión de Lachy: va debajo de Rogue/Local). Dentro de cada tier: Poder (2 decimales) → Tops → inscripciones → nombre.
+- Con los datos al 30/11: S Vayu Turbo (63,7) y Blackwing (59,7); A Machina Gadget (57,3); B Gladiator Beast, Frog OTK, Diva Hero; 10 en C; 9 en D; Rogue/Local Chain Burn, Six Samurai y Macro Stun; 29 con pocos datos.
+- **Pantalla**:
+  - Tabla: Poder, Conv., WR aj., Rend., Imp. (%), Tops, Uso, Pres., Jug., PJ, V/D/E, WR%, Tít., Mejor y Pts (informativos).
+  - Tier list: **tocar un mazo abre sus estadísticas** (su ficha). Los nuevos tiers D y Pocos datos tienen su etiqueta editable como los demás.
+  - Ficha del mazo: Poder arriba y su desglose (cada dato, el promedio de la temporada, una barra de cuánto se separa y lo que aporta).
+- **Temporada cerrada**: la foto de mazos pasa a `v: 3` (guarda la suma del rendimiento). Las fotos anteriores se recalculan con sus torneos.
+- Pruebas en `test/deck_stats_test.dart`. Verificado con los datos reales: mismos valores que las imágenes de comparación.

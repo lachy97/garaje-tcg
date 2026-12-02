@@ -1,4 +1,6 @@
 import '../../../core/db/enums.dart';
+import 'dart:math' as math;
+
 import '../../ranking/domain/ranking_score.dart';
 
 /// Un match de la temporada visto desde la BD (sin BYE, ya reportado).
@@ -27,6 +29,7 @@ class DeckEntryRow {
     this.imagePath,
     this.points = 0,
     this.participants = 0,
+    this.championPoints = 0,
   });
 
   final String deckId;
@@ -43,6 +46,12 @@ class DeckEntryRow {
 
   /// Inscritos del torneo.
   final int participants;
+
+  /// Puntos de ranking del campeón de ese torneo (los más altos).
+  final int championPoints;
+
+  /// Rendimiento en ese torneo (0–100): sus puntos ÷ los del campeón.
+  double get performance => championPoints <= 0 ? 0 : points / championPoints * 100;
 
   /// Hasta qué puesto se considera "Top" en ese torneo: el Top Cut o, si el
   /// torneo no tuvo Top Cut, los 4 primeros (Power y ficha del mazo).
@@ -67,8 +76,10 @@ class DeckEntryRow {
   }
 }
 
-/// [rogue] = mazos que no entraron a ningún Top Cut en la temporada.
-enum DeckTier { s, a, b, c, rogue }
+/// Tiers de la tier list (en este orden en la pantalla y en la imagen):
+/// S, A, B, C, D por el Poder; [rogue] = Rogue/Local (3 o más inscripciones
+/// y ningún Top Cut); [few] = pocos datos (menos de 3 inscripciones).
+enum DeckTier { s, a, b, c, d, rogue, few }
 
 extension DeckTierLabel on DeckTier {
   String get label => switch (this) {
@@ -76,22 +87,70 @@ extension DeckTierLabel on DeckTier {
         DeckTier.a => 'A',
         DeckTier.b => 'B',
         DeckTier.c => 'C',
+        DeckTier.d => 'D',
         DeckTier.rogue => 'R',
+        DeckTier.few => '–',
       };
+}
+
+/// Desglose del Poder de un mazo: los cuatro datos, el promedio de la
+/// temporada de cada uno y cuánto se separa (en desviaciones típicas).
+class DeckScore {
+  const DeckScore({
+    required this.conversion,
+    required this.winrate,
+    required this.performance,
+    required this.impactPct,
+    required this.impact,
+    required this.z,
+    required this.mean,
+    required this.power,
+    this.compared = 0,
+  });
+
+  /// Conversión ajustada (esperada = 50, el doble = 100).
+  final double conversion;
+
+  /// Winrate ajustado sin espejos (%).
+  final double winrate;
+
+  /// Rendimiento ajustado (media de la temporada = 50, el doble = 100).
+  final double performance;
+
+  /// % de todos los Top Cut de la temporada que se llevó, y su raíz (lo que
+  /// entra en la fórmula).
+  final double impactPct;
+  final double impact;
+
+  /// Desviaciones respecto al mazo promedio: conv, wr, rend, impact.
+  final ({double conversion, double winrate, double performance, double impact}) z;
+
+  /// Promedio de la temporada de cada dato (por inscripciones).
+  final ({double conversion, double winrate, double performance, double impact}) mean;
+
+  /// Poder (50 = mazo promedio; cada 10 = una desviación típica).
+  final double power;
+
+  /// Mazos con los que se compara (los de 3 o más inscripciones). Con 0
+  /// todavía no hay promedio y el Poder vale 50.
+  final int compared;
 }
 
 /// Estadísticas de un mazo en la temporada y su puesto en la tier list.
 ///
-/// Desde el 30/11/2026, igual que el ranking de jugadores
-/// (`ranking_score.dart`, ver docs/DECISIONES.md):
-///   - Orden: primero los **puntos** de ranking ganados por sus pilotos con el
-///     mazo. A igualdad, el **desempate** = Tops × 0,40 + WR × 0,35 +
-///     Inscripciones × 0,25, cada uno de 0 a 100 respecto al mejor mazo
-///     (Tops = inscripciones que entraron al Top Cut; WR = winrate ajustado
-///     sin espejos). Después: Tops → WR ajustado → inscripciones → presencia
-///     → nombre.
-///   - Tier por los puntos respecto al mejor mazo: S ≥ 75 % · A ≥ 50 % ·
-///     B ≥ 25 % · C el resto · Rogue/Local = ningún Top Cut.
+/// Desde el 01/12/2026 (ver docs/DECISIONES.md), por el **Poder**:
+///   Poder = 50 + 10 × z(Conversión·0,35 + Winrate·0,30 + Rendimiento·0,20
+///           + Impacto·0,15)
+///   - Conversión: (Tops + 5 × esperada) ÷ (torneos con Top Cut + 5), con la
+///     esperada (plazas ÷ inscritos) = 50 y el doble = 100.
+///   - Winrate: (V + ½E + 10) ÷ (PJ + 20), sin espejos.
+///   - Rendimiento: puntos ÷ puntos del campeón en cada torneo, con 5 usos
+///     imaginarios a la media; la media = 50 y el doble = 100.
+///   - Impacto: √(% de todos los Top Cut de la temporada).
+///   Cada dato se compara con el mazo promedio (por inscripciones, entre los
+///   que tienen 3 o más) y la suma se vuelve a escalar: 50 = promedio.
+///   Tiers: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · Rogue/Local = 3+
+///   inscripciones sin Top Cut · Pocos datos = menos de 3 inscripciones.
 class DeckSeasonStats {
   DeckSeasonStats(this.deckId, this.name, {this.imagePath});
 
@@ -138,18 +197,22 @@ class DeckSeasonStats {
   /// [DeckStats.compute].
   double presence = 0;
 
-  /// Puesto en la tabla (1 = mejor), tier y desglose del desempate. Se
-  /// asignan en [DeckStats.rank].
+  /// Suma del rendimiento de cada inscripción (puntos ÷ los del campeón ×
+  /// 100).
+  double performanceSum = 0;
+
+  /// Puesto en la tabla (1 = mejor), tier y desglose del Poder. Se asignan
+  /// en [DeckStats.rank].
   int rank = 0;
-  DeckTier tier = DeckTier.rogue;
-  RankingComponents? breakdown;
+  DeckTier tier = DeckTier.few;
+  DeckScore? breakdown;
 
   /// Conversión real a Top Cut (0-1): Top Cuts ÷ inscripciones en torneos
   /// con Top Cut.
   double get conversion => tcEntries == 0 ? 0 : topCuts / tcEntries;
 
-  /// Desempate (0–100): ordena a igualdad de puntos.
-  double get score => breakdown?.total ?? 0;
+  /// Poder (50 = mazo promedio de la temporada).
+  double get score => breakdown?.power ?? 0;
 
   /// Partidas sin espejos (las del winrate).
   int get played => mWins + mLosses + mDraws;
@@ -166,24 +229,25 @@ class DeckSeasonStats {
   /// Winrate ajustado sin espejos (en %).
   double get adjustedWinrate => RankingScore.adjustedWinrate(mWins, mDraws, played);
 
-  /// Desglose del desempate con los máximos [max] de la tabla.
-  RankingComponents components(RankingMax max) => RankingComponents.of(
-        tops: topCuts,
-        tournaments: entries,
-        wins: mWins,
-        draws: mDraws,
-        games: played,
-        tcTournaments: tcEntries,
-        max: max,
-      );
 }
 
 class DeckStats {
   const DeckStats._();
 
-  /// Umbrales de tier respecto a los puntos del mejor mazo de la temporada.
-  /// S ≥ 75 % · A ≥ 50 % · B ≥ 25 % · C el resto · Rogue/Local = sin Top Cut.
-  static const tierThresholds = {DeckTier.s: 0.75, DeckTier.a: 0.50, DeckTier.b: 0.25};
+  /// Pesos del Poder.
+  static const wConversion = 0.35;
+  static const wWinrate = 0.30;
+  static const wPerformance = 0.20;
+  static const wImpact = 0.15;
+
+  /// Usos "imaginarios" a lo normal en la conversión y el rendimiento.
+  static const prior = 5;
+
+  /// Inscripciones mínimas para entrar en un tier (si no, Pocos datos).
+  static const minEntries = 3;
+
+  /// Poder mínimo de cada tier (D: el resto).
+  static const tierThresholds = {DeckTier.s: 58.0, DeckTier.a: 54.0, DeckTier.b: 50.0, DeckTier.c: 45.0};
 
   static List<DeckSeasonStats> compute({
     required List<DeckEntryRow> entries,
@@ -197,6 +261,7 @@ class DeckStats {
       if (e.madeTop) s.topEntries++;
       s.power += e.placementPoints;
       s.points += e.points;
+      s.performanceSum += e.performance;
       final pos = e.finalPosition;
       if (pos != null) {
         if (pos == 1) s.titles++;
@@ -285,57 +350,106 @@ class DeckStats {
     return rank(byId.values.toList());
   }
 
-  /// Máximos de [list] (Tops, winrate ajustado, inscripciones).
-  static RankingMax maxOf(Iterable<DeckSeasonStats> list) => list.fold(
-        const RankingMax(),
-        (m, d) => m.include(tops: d.topCuts, winrate: d.adjustedWinrate, tournaments: d.entries),
-      );
-
-  /// Calcula el desempate de cada mazo.
+  /// Calcula el Poder de cada mazo (ver [DeckSeasonStats]).
   static void scoreAll(List<DeckSeasonStats> list) {
-    final max = maxOf(list);
+    final totalEntries = list.fold<int>(0, (a, d) => a + d.entries);
+    final totalTops = list.fold<int>(0, (a, d) => a + d.topCuts);
+    final totalTc = list.fold<int>(0, (a, d) => a + d.tcEntries);
+    // Conversión general (por si un mazo no jugó torneos con Top Cut) y
+    // rendimiento medio por inscripción.
+    final convGeneral = totalTc == 0 ? 0.0 : totalTops / totalTc;
+    final perfMean = totalEntries == 0 ? 0.0 : list.fold<double>(0, (a, d) => a + d.performanceSum) / totalEntries;
+    const k = prior;
+
+    double conv(DeckSeasonStats d) {
+      final expected = d.tcEntries == 0 ? convGeneral : d.expectedSum / 100 / d.tcEntries;
+      if (expected <= 0) return 50;
+      final adj = (d.topCuts + k * expected) / (d.tcEntries + k);
+      return math.min(100, 50 * adj / expected);
+    }
+
+    double perf(DeckSeasonStats d) {
+      if (perfMean <= 0) return 50;
+      return math.min(100, 50 * ((d.performanceSum + k * perfMean) / (d.entries + k)) / perfMean);
+    }
+
+    double impactPct(DeckSeasonStats d) => totalTops == 0 ? 0 : d.topCuts / totalTops * 100;
+
+    final values = {
+      for (final d in list)
+        d: [conv(d), d.adjustedWinrate, perf(d), math.sqrt(impactPct(d))],
+    };
+    // Promedio y desviación por inscripciones, entre los que tienen datos.
+    final pool = list.where((d) => d.entries >= minEntries).toList();
+    (double, double) stats(double Function(DeckSeasonStats) f) {
+      final w = pool.fold<int>(0, (a, d) => a + d.entries);
+      if (w == 0) return (0, 0);
+      final m = pool.fold<double>(0, (a, d) => a + f(d) * d.entries) / w;
+      final v = pool.fold<double>(0, (a, d) => a + d.entries * (f(d) - m) * (f(d) - m)) / w;
+      return (m, math.sqrt(v));
+    }
+
+    final st = [for (var i = 0; i < 4; i++) stats((d) => values[d]![i])];
+    double zOf(DeckSeasonStats d, int i) => st[i].$2 <= 1e-9 ? 0 : (values[d]![i] - st[i].$1) / st[i].$2;
+    const weights = [wConversion, wWinrate, wPerformance, wImpact];
+    final raw = {
+      for (final d in list) d: [for (var i = 0; i < 4; i++) weights[i] * zOf(d, i)].fold<double>(0, (a, b) => a + b),
+    };
+    final (rm, rsd) = stats((d) => raw[d]!);
     for (final d in list) {
-      d.breakdown = d.components(max);
+      final v = values[d]!;
+      d.breakdown = DeckScore(
+        conversion: v[0],
+        winrate: v[1],
+        performance: v[2],
+        impactPct: impactPct(d),
+        impact: v[3],
+        z: (conversion: zOf(d, 0), winrate: zOf(d, 1), performance: zOf(d, 2), impact: zOf(d, 3)),
+        mean: (conversion: st[0].$1, winrate: st[1].$1, performance: st[2].$1, impact: st[3].$1),
+        power: rsd <= 1e-9 ? 50 : 50 + 10 * (raw[d]! - rm) / rsd,
+        compared: pool.length,
+      );
     }
   }
 
-  /// Ordena (puntos → desempate con 2 decimales → Tops → WR ajustado →
-  /// inscripciones → presencia → nombre) y asigna puesto y tier.
+  /// Tier de un mazo ya puntuado.
+  static DeckTier tierOf(DeckSeasonStats d) {
+    if (d.entries < minEntries) return DeckTier.few;
+    if (d.topCuts == 0) return DeckTier.rogue;
+    return tierFor(d.score);
+  }
+
+  /// Tier por el Poder (S, A, B, C o D).
+  static DeckTier tierFor(double power) {
+    for (final MapEntry(key: tier, value: min) in tierThresholds.entries) {
+      if (RankingScore.round2(power) >= min) return tier;
+    }
+    return DeckTier.d;
+  }
+
+  /// Calcula el Poder, asigna tier y ordena: por tier (S … D, Rogue/Local,
+  /// Pocos datos) y dentro de cada uno por Poder (2 decimales) → Tops →
+  /// inscripciones → nombre. Numera 1, 2, 3…
   static List<DeckSeasonStats> rank(List<DeckSeasonStats> list) {
     scoreAll(list);
+    for (final d in list) {
+      d.tier = tierOf(d);
+    }
     int desc(double x, double y) => RankingScore.round2(y).compareTo(RankingScore.round2(x));
     list.sort((a, b) {
-      var c = b.points.compareTo(a.points);
+      var c = a.tier.index.compareTo(b.tier.index);
       if (c != 0) return c;
       c = desc(a.score, b.score);
       if (c != 0) return c;
       c = b.topCuts.compareTo(a.topCuts);
       if (c != 0) return c;
-      c = desc(a.adjustedWinrate, b.adjustedWinrate);
-      if (c != 0) return c;
       c = b.entries.compareTo(a.entries);
-      if (c != 0) return c;
-      c = b.presence.compareTo(a.presence);
       if (c != 0) return c;
       return a.name.toLowerCase().compareTo(b.name.toLowerCase());
     });
-    final best = list.isEmpty ? 0 : list.first.points;
     for (var i = 0; i < list.length; i++) {
-      list[i]
-        ..rank = i + 1
-        ..tier = list[i].topCuts == 0 ? DeckTier.rogue : tierFor(list[i].points, best);
+      list[i].rank = i + 1;
     }
     return list;
-  }
-
-  /// Tier por los puntos respecto a los del mejor mazo (sin Top Cut: Rogue,
-  /// eso lo decide [rank]).
-  static DeckTier tierFor(num points, num best) {
-    if (points <= 0 || best <= 0) return DeckTier.rogue;
-    final r = points / best;
-    for (final MapEntry(key: tier, value: min) in tierThresholds.entries) {
-      if (r >= min) return tier;
-    }
-    return DeckTier.c;
   }
 }

@@ -8,8 +8,7 @@ import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/db/database_provider.dart';
 import '../../../core/utils/season_utils.dart';
-import '../../ranking/presentation/ranking_detail.dart' show ScoreBreakdown;
-import '../../ranking/presentation/ranking_table.dart' show fmt2;
+import 'deck_power_breakdown.dart';
 import '../../ranking/presentation/season_picker.dart';
 import '../../../app/widgets/neon_table.dart';
 import '../../../core/db/app_database.dart';
@@ -18,7 +17,7 @@ import '../domain/deck_profile.dart';
 import '../domain/deck_stats.dart';
 import 'deck_image.dart';
 import 'deck_matrix.dart';
-import 'deck_tier_table.dart' show TierBadge;
+import 'deck_tier_table.dart' show TierBadge, f1;
 import 'decks_page.dart' show seasonDecksProvider;
 import '../../../core/auth/auth_providers.dart';
 import '../../account/locked.dart';
@@ -604,8 +603,8 @@ class _Header extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
+              stat('Poder', deck.breakdown == null ? '—' : f1(deck.breakdown!.power)),
               stat('Puntos', '${deck.points}'),
-              stat('Desempate', deck.breakdown == null ? '—' : fmt2(deck.breakdown!.total)),
               stat('Presencia', pct(deck.presence)),
               stat('Conversión', deck.tcEntries == 0 ? '—' : pct(deck.conversion)),
             ],
@@ -627,17 +626,19 @@ class _Header extends StatelessWidget {
             '${deck.mirrors == 0 ? '' : ' · ${deck.mirrors} espejo(s)'}',
             style: TextStyle(color: AppColors.textSecondary),
           ),
-          // Desglose del desempate (el mismo que el ranking de jugadores).
+          // Desglose del Poder (lo que decide el tier).
           if (deck.breakdown != null) ...[
             const SizedBox(height: 12),
-            Text('Orden: puntos y, a igualdad, el desempate:',
+            Text(
+                deck.tier == DeckTier.few
+                    ? 'Pocos datos: con menos de ${DeckStats.minEntries} inscripciones no entra en un tier. '
+                        'Su Poder, solo como referencia:'
+                    : deck.tier == DeckTier.rogue
+                        ? 'Rogue/Local: ningún Top Cut en el periodo. Su Poder, como referencia:'
+                        : 'Cómo se calcula su Poder:',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             const SizedBox(height: 6),
-            ScoreBreakdown(
-              s: deck.breakdown!,
-              tournamentsWord: ('inscripción', 'inscripciones'),
-              who: 'de la tier list',
-            ),
+            DeckPowerBreakdown(deck: deck),
           ],
         ],
       ),

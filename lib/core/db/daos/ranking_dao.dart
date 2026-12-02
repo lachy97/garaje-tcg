@@ -306,7 +306,9 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
     final entries = await customSelect(
       'SELECT tp.deck_id AS deck, d.name AS name, d.image_path AS img, tp.player_id AS pid, '
       't.top_cut_size AS top, tp.final_position AS pos, COALESCE(sr.points, 0) AS pts, '
-      '(SELECT COUNT(*) FROM tournament_players x WHERE x.tournament_id = t.id AND x.deleted_at IS NULL) AS n '
+      '(SELECT COUNT(*) FROM tournament_players x WHERE x.tournament_id = t.id AND x.deleted_at IS NULL) AS n, '
+      '(SELECT COALESCE(MAX(s2.points), 0) FROM season_results s2 '
+      'WHERE s2.tournament_id = t.id AND s2.deleted_at IS NULL) AS cp '
       'FROM tournament_players tp '
       'JOIN tournaments t ON t.id = tp.tournament_id '
       'JOIN decks d ON d.id = tp.deck_id '
@@ -330,6 +332,7 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             imagePath: e.read<String?>('img'),
             points: e.read<int>('pts'),
             participants: e.read<int>('n'),
+            championPoints: e.read<int>('cp'),
           ),
       ],
       matches: matches,
@@ -567,14 +570,15 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
                 'best': d.bestPosition,
                 'swiss': [d.swissWins, d.swissLosses, d.swissDraws],
                 'top': [d.topWins, d.topLosses],
-                // Puntuación de la tier list (desde el 26/11/2026).
-                'v': 2,
+                // Poder de la tier list (desde el 01/12/2026).
+                'v': 3,
                 'points': d.points,
                 'bestScore': d.bestScore,
                 'tc': [d.tcEntries, d.topCuts],
                 'exp': d.expectedSum,
                 'vs': [d.mWins, d.mLosses, d.mDraws],
                 'mirrors': d.mirrors,
+                'perf': d.performanceSum,
               }),
             ),
         ]);
@@ -662,8 +666,8 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
           ..orderBy([(r) => OrderingTerm.asc(r.rank)]))
         .get();
     if (rows.isEmpty) return null;
-    // Foto anterior a la puntuación nueva: null (se recalcula en vivo).
-    if (rows.any((r) => (jsonDecode(r.statsJson) as Map)['v'] != 2)) return null;
+    // Foto anterior al Poder (01/12/2026): null (se recalcula en vivo).
+    if (rows.any((r) => (jsonDecode(r.statsJson) as Map)['v'] != 3)) return null;
     final images = {
       for (final d in await select(db.decks).get()) d.id: d.imagePath,
     };
@@ -688,7 +692,7 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             ..power = n(j['power'])
             ..presence = (j['presence'] as num?)?.toDouble() ?? 0
             ..rank = r.rank
-            ..tier = DeckTier.values.asNameMap()[j['tier']] ?? DeckTier.rogue;
+            ..tier = DeckTier.values.asNameMap()[j['tier']] ?? DeckTier.few;
           final pilots = j['pilots'];
           if (pilots is List) s.pilots.addAll(pilots.whereType<String>());
           final tc = (j['tc'] as List?) ?? const [0, 0];
@@ -702,7 +706,8 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             ..mWins = n(vs.elementAtOrNull(0))
             ..mLosses = n(vs.elementAtOrNull(1))
             ..mDraws = n(vs.elementAtOrNull(2))
-            ..mirrors = n(j['mirrors']);
+            ..mirrors = n(j['mirrors'])
+            ..performanceSum = (j['perf'] as num?)?.toDouble() ?? 0;
           return s;
         }(),
     ];

@@ -2,14 +2,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:garaje_tcg/core/db/enums.dart';
 import 'package:garaje_tcg/features/decks/domain/deck_stats.dart';
 
-DeckEntryRow _e(String deck, String player, {int top = 16, int? pos, int pts = 0, int n = 32}) => DeckEntryRow(
+DeckEntryRow _e(String deck, String player, {int top = 16, int? pos, int pts = 0, int n = 32, int cp = 500}) => DeckEntryRow(
     deckId: deck,
     deckName: deck.toUpperCase(),
     playerId: player,
     topCutSize: top,
     finalPosition: pos,
     points: pts,
-    participants: n);
+    participants: n,
+    championPoints: cp);
 
 DeckMatchRow _m(String d1, String d2, MatchResult r, {bool top = false}) =>
     DeckMatchRow(deck1Id: d1, deck2Id: d2, result: r, isTopCut: top);
@@ -33,7 +34,7 @@ void main() {
     expect(_e('x', 'p').placementPoints, 0); // sin posición
   });
 
-  test('Como el ranking: puntos y desempate (Tops, WR ajustado, inscripciones)', () {
+  test('Datos de cada mazo (inscripciones, Tops, puntos, espejos, presencia)', () {
     final list = DeckStats.compute(
       entries: [
         _e('bw', 'p1', top: 8, pos: 1, pts: 500), // campeón
@@ -44,7 +45,7 @@ void main() {
         _e('tw', 'p6', top: 8, pos: 3, pts: 300),
         _e('gb', 'p7', top: 8, pos: 8, pts: 100),
         _e('gb', 'p8', top: 8, pos: 12),
-        _e('zz', 'p9', top: 8, pos: 25), // sin Top Cut → Rogue
+        _e('zz', 'p9', top: 8, pos: 25),
         _e('zz', 'p10', top: 8, pos: 26),
       ],
       matches: [
@@ -56,31 +57,60 @@ void main() {
     final by = {for (final d in list) d.deckId: d};
     expect(by['bw']!.points, 600);
     expect(by['tw']!.points, 700);
-    // Desempate: Tops, WR ajustado e inscripciones respecto al mejor.
-    expect(by['bw']!.breakdown!.topsScore, 100);
-    expect(by['bw']!.breakdown!.tournamentsScore, 100);
     expect(by['bw']!.bestScore, 100);
     expect(by['tw']!.bestScore, 80);
-    expect(by['gb']!.bestScore, 35);
-    // Conversión: Top Cuts ÷ inscripciones en torneos con Top Cut.
     expect(by['bw']!.topCuts, 2);
     expect(by['bw']!.conversion, closeTo(2 / 4, 1e-9));
-    // Sin espejos y con el empate como media victoria.
+    // Rendimiento: puntos ÷ los del campeón (500) de cada inscripción.
+    expect(by['bw']!.performanceSum, closeTo(100 + 20, 1e-9));
     expect(by['bw']!.played, 1);
     expect(by['bw']!.mirrors, 1);
     expect(by['gb']!.winrate, 0.5);
     expect(by['bw']!.presence, closeTo(4 / 10, 1e-9));
-    // Orden por puntos; el que no entró a ningún Top Cut es Rogue.
-    for (var i = 1; i < list.length; i++) {
-      expect(list[i - 1].points >= list[i].points, isTrue);
+    // Con menos de 3 inscripciones: Pocos datos (y al final).
+    for (final id in ['tw', 'gb', 'zz']) {
+      expect(by[id]!.tier, DeckTier.few);
     }
-    expect(list.first.deckId, 'tw');
-    expect(by['zz']!.tier, DeckTier.rogue);
-    expect(by['zz']!.rank, 4);
-    expect(list.first.tier, DeckTier.s);
-    // Las partidas de siempre se siguen contando (ficha del mazo).
+    expect(by['bw']!.tier, isNot(DeckTier.few));
+    expect(list.first.deckId, 'bw');
     expect(by['bw']!.topWins, 1);
     expect(by['tw']!.topLosses, 1);
+  });
+
+  test('Poder: 50 = mazo promedio; tiers, Rogue/Local y Pocos datos', () {
+    List<DeckEntryRow> many(String deck, int n, {int tops = 0, int wins = 0}) => [
+          for (var i = 0; i < n; i++)
+            _e(deck, '$deck$i', top: 8, n: 32, pos: i < wins ? 1 : (i < tops ? 5 : 20), pts: i < wins ? 500 : (i < tops ? 100 : 0)),
+        ];
+    final list = DeckStats.compute(
+      entries: [
+        ...many('meta', 10, tops: 6, wins: 3),
+        ...many('mid', 10, tops: 3),
+        ...many('low', 10, tops: 1),
+        ...many('rog', 4),
+        ...many('one', 1, tops: 1, wins: 1),
+      ],
+      matches: const [],
+    );
+    final by = {for (final d in list) d.deckId: d};
+    // Promedio ponderado por inscripciones del Poder = 50.
+    final pool = list.where((d) => d.entries >= DeckStats.minEntries);
+    final w = pool.fold<int>(0, (a, d) => a + d.entries);
+    expect(pool.fold<double>(0, (a, d) => a + d.score * d.entries) / w, closeTo(50, 1e-6));
+    expect(by['meta']!.score, greaterThan(by['mid']!.score));
+    expect(by['mid']!.score, greaterThan(by['low']!.score));
+    expect(by['meta']!.tier, DeckTier.s);
+    expect(by['rog']!.tier, DeckTier.rogue, reason: '4 inscripciones sin Top Cut');
+    expect(by['one']!.tier, DeckTier.few, reason: '1 inscripción, aunque ganó');
+    // Orden: S … D, Rogue/Local, Pocos datos.
+    expect(list.map((d) => d.deckId).toList().sublist(3), ['rog', 'one']);
+    expect([for (final d in list) d.rank], [1, 2, 3, 4, 5]);
+  });
+
+  test('Winrate: 70 % en 10 partidas no supera a 60 % en 100', () {
+    final small = DeckSeasonStats('s', 'S')..mWins = 7..mLosses = 3;
+    final big = DeckSeasonStats('b', 'B')..mWins = 60..mLosses = 40;
+    expect(big.adjustedWinrate, greaterThan(small.adjustedWinrate));
   });
 
   test('Torneos sin Top Cut: no cuentan para la conversión ni el mejor resultado', () {
@@ -112,33 +142,19 @@ void main() {
     for (final d in list) {
       expect(d.swissLosses, 1);
       expect(d.losses, 1);
-      expect(d.tier, DeckTier.rogue);
+      expect(d.tier, DeckTier.few);
     }
   });
 
-  test('Umbrales de tier relativos a los puntos del mejor mazo', () {
-    expect(DeckStats.tierFor(75, 100), DeckTier.s);
-    expect(DeckStats.tierFor(74.9, 100), DeckTier.a);
-    expect(DeckStats.tierFor(50, 100), DeckTier.a);
-    expect(DeckStats.tierFor(49, 100), DeckTier.b);
-    expect(DeckStats.tierFor(25, 100), DeckTier.b);
-    expect(DeckStats.tierFor(24, 100), DeckTier.c);
-    expect(DeckStats.tierFor(0, 100), DeckTier.rogue);
-    expect(DeckStats.tierFor(0, 0), DeckTier.rogue);
-  });
-
-  test('A igualdad de puntos: el desempate (Tops, WR ajustado, inscripciones)', () {
-    final list = DeckStats.compute(
-      entries: [
-        _e('a', 'p1', top: 8, pos: 1, pts: 200),
-        _e('b', 'p2', top: 8, pos: 5, pts: 100),
-        _e('b', 'p3', top: 8, pos: 6, pts: 100),
-      ],
-      matches: const [],
-    );
-    expect(list.first.deckId, 'b', reason: '2 Tops y 2 inscripciones contra 1');
-    expect(list.first.tier, DeckTier.s);
-    expect(list.last.tier, DeckTier.s, reason: 'mismos puntos');
+  test('Umbrales de tier por el Poder', () {
+    expect(DeckStats.tierFor(58), DeckTier.s);
+    expect(DeckStats.tierFor(57.99), DeckTier.a);
+    expect(DeckStats.tierFor(54), DeckTier.a);
+    expect(DeckStats.tierFor(53.9), DeckTier.b);
+    expect(DeckStats.tierFor(50), DeckTier.b);
+    expect(DeckStats.tierFor(49.9), DeckTier.c);
+    expect(DeckStats.tierFor(45), DeckTier.c);
+    expect(DeckStats.tierFor(44.9), DeckTier.d);
   });
 
   test('Empate total se ordena por nombre', () {
