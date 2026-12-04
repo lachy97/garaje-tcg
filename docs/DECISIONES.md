@@ -772,3 +772,6 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Ficha del mazo: Poder arriba y su desglose (cada dato, el promedio de la temporada, una barra de cuánto se separa y lo que aporta).
 - **Temporada cerrada**: la foto de mazos pasa a `v: 3` (guarda la suma del rendimiento). Las fotos anteriores se recalculan con sus torneos.
 - Pruebas en `test/deck_stats_test.dart`. Verificado con los datos reales: mismos valores que las imágenes de comparación.
+
+## Tier list y tabla en pestañas separadas (03/12) — app 0.3.8 (10)
+- Datos tiene ahora 4 pestañas: **Ranking · Tier list · Mazos · Enfrentamientos**. "Tier list" muestra solo la gráfica con las imágenes de los mazos (tocar un mazo abre sus estadísticas); "Mazos" muestra la tabla con el Poder y todos los datos. "Compartir tier list" sigue en la pestaña Tier list.

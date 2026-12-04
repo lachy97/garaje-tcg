@@ -31,9 +31,8 @@ final seasonDecksProvider =
   return ref.watch(rankingDaoProvider).watchSeasonDecks(seasonId);
 });
 
-/// Datos: Ranking, Tier list y Enfrentamientos en una sola pestaña, con un
-/// único selector de temporada arriba (el histórico vale para la tier list y
-/// los enfrentamientos; el ranking es siempre de una temporada).
+/// Datos: Ranking, Tier list (imágenes), Mazos (tabla) y Enfrentamientos en
+/// una sola pestaña, con un único selector de temporada arriba.
 /// Compartir, gestionar mazos y cerrar la temporada: botón de ajustes.
 class DecksPage extends ConsumerStatefulWidget {
   const DecksPage({super.key});
@@ -43,7 +42,7 @@ class DecksPage extends ConsumerStatefulWidget {
 }
 
 class _DecksPageState extends ConsumerState<DecksPage> with SingleTickerProviderStateMixin {
-  late final _tabs = TabController(length: 3, vsync: this)..addListener(() => setState(() {}));
+  late final _tabs = TabController(length: 4, vsync: this)..addListener(() => setState(() {}));
   String? _seasonId;
 
   /// Histórico: todas las temporadas juntas.
@@ -154,6 +153,7 @@ class _DecksPageState extends ConsumerState<DecksPage> with SingleTickerProvider
           tabs: const [
             Tab(text: 'Ranking'),
             Tab(text: 'Tier list'),
+            Tab(text: 'Mazos'),
             Tab(text: 'Enfrentamientos'),
           ],
         ),
@@ -185,14 +185,22 @@ class _DecksPageState extends ConsumerState<DecksPage> with SingleTickerProvider
                     _all
                         ? const RankingView(key: ValueKey('global'), season: null)
                         : RankingView(key: ValueKey(season.id), season: season),
-                    // 2) Tier list y tabla de mazos.
+                    // 2) Tier list (imágenes de los mazos).
                     _TierTab(
                       scope: scope,
                       closed: !_all && season.status == SeasonStatus.closed,
                       canEditTiers: perms.canCreateTournaments,
                       onTapDeck: (d) => _openDeck(scope, d),
                     ),
-                    // 3) Matriz de enfrentamientos.
+                    // 3) Tabla de mazos.
+                    _TierTab(
+                      scope: scope,
+                      closed: !_all && season.status == SeasonStatus.closed,
+                      canEditTiers: perms.canCreateTournaments,
+                      onTapDeck: (d) => _openDeck(scope, d),
+                      table: true,
+                    ),
+                    // 4) Matriz de enfrentamientos.
                     _MatrixTab(scope: scope, onTapDeck: (d) => _openDeck(scope, d)),
                   ],
                 ),
@@ -212,8 +220,16 @@ const _noDecks = EmptyState(
 );
 
 class _TierTab extends ConsumerWidget {
-  const _TierTab({required this.scope, required this.closed, required this.canEditTiers, required this.onTapDeck});
+  const _TierTab({
+    required this.scope,
+    required this.closed,
+    required this.canEditTiers,
+    required this.onTapDeck,
+    this.table = false,
+  });
 
+  /// true: la tabla de mazos; false: la tier list con las imágenes.
+  final bool table;
   final String scope;
   final bool closed;
   final bool canEditTiers;
@@ -245,7 +261,7 @@ class _TierTab extends ConsumerWidget {
               ),
             if (decks.isEmpty)
               const Padding(padding: EdgeInsets.only(top: 48), child: _noDecks)
-            else ...[
+            else if (!table) ...[
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: TierBoardView(decks: decks, onTapDeck: onTapDeck),
@@ -259,7 +275,15 @@ class _TierTab extends ConsumerWidget {
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
               ),
-              const SectionLabel('Tabla de mazos'),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+                child: Text(
+                  'Tiers por el Poder: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · Rogue/Local: sin Top Cut · '
+                  'Pocos datos: menos de 3 inscripciones. El detalle de cada mazo, en la pestaña Mazos.',
+                  style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                ),
+              ),
+            ] else ...[
               DeckTierTable(decks: decks, onTapDeck: onTapDeck),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
