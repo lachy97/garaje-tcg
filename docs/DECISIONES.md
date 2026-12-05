@@ -818,3 +818,8 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - Lo único que sigue solo en Android: copias .gtcg (archivos del teléfono), el aviso fijo "Torneo en curso" y la sección Cartas (en la web las cartas se ven directamente del servidor).
 - **Seguridad de datos al empezar a subir**: un teléfono o la web que ya bajaba datos con esa cuenta (p. ej. una cuenta que pasa a organizador, o la web de antes) ya no vuelve a subir todo lo que tiene la primera vez; solo sus cambios. Subirlo todo podía pisar datos más nuevos o incompletos del servidor (como el cover de torneos ajenos, que no se envía).
 - Nota: la web es más lenta la primera vez (la base vive en el navegador con IndexedDB; el ranking tarda unos segundos en calcularse).
+
+## Rondas que no se veían en la web (05/12) — app 0.4.3 (15)
+- En la web (y en el ordenador) la fila de rondas (Ronda 1… Top 16, Top 8, Semifinal, Final) no se podía desplazar: Flutter solo deja arrastrar con el dedo, no con el ratón ni el trackpad, así que las rondas de la derecha quedaban ocultas.
+- Arreglo para toda la app (`_DragEverywhere` en `app.dart`): se arrastra con cualquier puntero, también en las pestañas, las tablas anchas y la matriz de enfrentamientos.
+- La fila de rondas lleva además una barra de desplazamiento visible, para que se note que hay más a la derecha.

@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -61,6 +63,10 @@ class GarajeTcgApp extends ConsumerWidget {
       supportedLocales: const [Locale('es')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       routerConfig: router,
+      // Arrastrar con el ratón o el trackpad también desplaza (en la web y en
+      // el ordenador, Flutter solo lo permite con el dedo): así se ven todas
+      // las rondas, las pestañas y las tablas anchas.
+      scrollBehavior: const _DragEverywhere(),
       // Licencia: si no es válida se muestra la pantalla de bloqueo.
       // Letra del teléfono: se respeta hasta un 130 % para que las pantallas
       // no se rompan con la letra más grande.
@@ -169,4 +175,12 @@ class _UpdateRequiredScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Desplazar arrastrando con cualquier puntero (dedo, ratón, trackpad, lápiz).
+class _DragEverywhere extends MaterialScrollBehavior {
+  const _DragEverywhere();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
 }

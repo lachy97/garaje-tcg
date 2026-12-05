@@ -43,6 +43,15 @@ class RoundsTab extends ConsumerStatefulWidget {
 
 class _RoundsTabState extends ConsumerState<RoundsTab> {
   String? _selectedRoundId; // null = la última
+
+  /// Fila de rondas (Ronda 1…, Top): con barra para ver que hay más.
+  final _chips = ScrollController();
+
+  @override
+  void dispose() {
+    _chips.dispose();
+    super.dispose();
+  }
   bool _busy = false;
 
   /// Ver solo las mesas sin resultado.
@@ -103,8 +112,14 @@ class _RoundsTabState extends ConsumerState<RoundsTab> {
                     if (roundList.isNotEmpty)
                       SliverToBoxAdapter(
                         child: SizedBox(
-                          height: 56,
-                          child: ListView(
+                          height: 60,
+                          // Barra visible: se nota que hay más rondas a la
+                          // derecha (también se arrastra con el ratón).
+                          child: Scrollbar(
+                            controller: _chips,
+                            thumbVisibility: true,
+                            child: ListView(
+                            controller: _chips,
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             children: [
@@ -119,6 +134,7 @@ class _RoundsTabState extends ConsumerState<RoundsTab> {
                                   ),
                                 ),
                             ],
+                          ),
                           ),
                         ),
                       ),
