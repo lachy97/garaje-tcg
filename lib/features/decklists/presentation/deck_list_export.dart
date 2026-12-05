@@ -409,61 +409,6 @@ List<YgoCard> _everyCopy(DeckCards cards, DeckSection s, CardDb db) => [
         for (var i = 0; i < n; i++) card,
     ];
 
-/// Bandera de Cuba (5 franjas, triángulo rojo y estrella blanca).
-class CubaFlag extends StatelessWidget {
-  const CubaFlag({super.key, this.height = 24});
-
-  final double height;
-
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(height * 0.08),
-        child: CustomPaint(size: Size(height * 2, height), painter: const _CubaFlagPainter()),
-      );
-}
-
-class _CubaFlagPainter extends CustomPainter {
-  const _CubaFlagPainter();
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    const blue = Color(0xFF002A8F);
-    const red = Color(0xFFCF142B);
-    final w = size.width, h = size.height, stripe = h / 5;
-    canvas.drawRect(Offset.zero & size, Paint()..color = Colors.white);
-    for (final i in [0, 2, 4]) {
-      canvas.drawRect(Rect.fromLTWH(0, i * stripe, w, stripe), Paint()..color = blue);
-    }
-    final tri = h * math.sqrt(3) / 2; // triángulo equilátero
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, 0)
-        ..lineTo(tri, h / 2)
-        ..lineTo(0, h)
-        ..close(),
-      Paint()..color = red,
-    );
-    // Estrella de 5 puntas en el centro del triángulo.
-    final c = Offset(tri / 3, h / 2);
-    final r = h * 0.17, ri = r * 0.4;
-    final star = Path();
-    for (var k = 0; k < 10; k++) {
-      final rad = k.isEven ? r : ri;
-      final a = -math.pi / 2 + k * math.pi / 5;
-      final p = c + Offset(math.cos(a) * rad, math.sin(a) * rad);
-      if (k == 0) {
-        star.moveTo(p.dx, p.dy);
-      } else {
-        star.lineTo(p.dx, p.dy);
-      }
-    }
-    canvas.drawPath(star..close(), Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 // ───────────────────────── Fórmulas de tamaño ─────────────────────────
 
 /// Ancho de carta más grande con el que todas las secciones caben en
@@ -505,7 +450,7 @@ double fitCardWidth({
 /// Imagen de la lista (diseño único):
 /// - fondo en degradado del mismo tono que la ilustración principal;
 /// - a la derecha, la ilustración principal ocupando todo el alto, sin marco,
-///   fundiéndose por la izquierda; abajo "GARAGE TCG · EDISON FORMAT · CUBA"
+///   fundiéndose por la izquierda; abajo "GARAGE TCG · EDISON FORMAT"
 ///   con la bandera;
 /// - a la izquierda, como los carteles de Edison: GARAGE TCG, torneo y fecha,
 ///   puesto en dorado, jugador, "MAZO" y el mazo; MAIN (panel morado, 10 por
@@ -726,24 +671,12 @@ class DeckListPoster extends StatelessWidget {
             bottom: 0,
             child: EdgeFade(left: 0.2, child: _artFill(d.featuredArt)),
           ),
-          // Comunidad, formato y país.
+          // Comunidad y formato.
           Positioned(
             right: _pad,
             bottom: _pad - 6,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('GARAGE TCG · EDISON FORMAT · CUBA',
-                    style: style(22, w: FontWeight.w900).copyWith(letterSpacing: 1.5)),
-                const SizedBox(width: 12),
-                DecoratedBox(
-                  decoration: const BoxDecoration(
-                    boxShadow: [BoxShadow(color: Colors.black54, blurRadius: 8)],
-                  ),
-                  child: CubaFlag(height: 24 * k),
-                ),
-              ],
-            ),
+            child: Text('GARAGE TCG · EDISON FORMAT',
+                style: style(22, w: FontWeight.w900).copyWith(letterSpacing: 1.5)),
           ),
           if (wide)
             Positioned.fill(child: Align(alignment: Alignment.topLeft, child: content))

@@ -21,6 +21,10 @@ import '../account/account_section.dart';
 import '../account/server_section.dart';
 import '../account/sync_section.dart';
 import '../decklists/presentation/card_data_section.dart';
+import '../../core/db/app_database.dart';
+import '../../core/utils/season_utils.dart';
+import '../ranking/presentation/ranking_page.dart' show closeSeason;
+import '../ranking/presentation/season_picker.dart' show seasonListProvider;
 import 'merge_preview_page.dart';
 
 final _packageInfoProvider = FutureProvider<PackageInfo>((ref) => PackageInfo.fromPlatform());
@@ -187,6 +191,32 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     );
   }
 
+  /// Elige una temporada abierta y la cierra (pide confirmación).
+  Future<void> _pickSeasonToClose(BuildContext context) async {
+    final seasons = await ref.read(seasonListProvider.future);
+    final open = [for (final s in seasons) if (s.status != SeasonStatus.closed) s];
+    if (!context.mounted) return;
+    if (open.isEmpty) {
+      showMessage(context, 'No hay temporadas abiertas.');
+      return;
+    }
+    final season = await showDialog<Season>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: const Text('Cerrar temporada'),
+        children: [
+          for (final s in open)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(ctx, s),
+              child: Text('Temporada ${seasonLabel(s.year, s.quarter)}'),
+            ),
+        ],
+      ),
+    );
+    if (season == null || !context.mounted) return;
+    await closeSeason(context, ref, season);
+  }
+
   // ───────────────────── Acerca de ─────────────────────
 
   @override
@@ -315,6 +345,33 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   ],
                 ),
               ),
+              ],
+              // Mazos y temporadas: quien crea torneos (antes en el menú de Datos).
+              if (perms.canCreateTournaments) ...[
+                const SectionLabel('Organización'),
+                NeonCard(
+                  onTap: () => context.push('/mazos/gestionar'),
+                  child: Row(
+                    children: [
+                      Icon(Icons.edit_note, color: AppColors.neon),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('Gestionar mazos')),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                NeonCard(
+                  onTap: () => _pickSeasonToClose(context),
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_outline, color: AppColors.loss),
+                      const SizedBox(width: 12),
+                      const Expanded(child: Text('Cerrar temporada')),
+                      const Icon(Icons.chevron_right),
+                    ],
+                  ),
+                ),
               ],
               if (!kIsWeb) ...[
                 const SectionLabel('Cartas'),

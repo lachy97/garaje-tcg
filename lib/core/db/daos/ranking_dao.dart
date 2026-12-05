@@ -692,7 +692,8 @@ class RankingDao extends DatabaseAccessor<AppDatabase> with _$RankingDaoMixin {
             ..power = n(j['power'])
             ..presence = (j['presence'] as num?)?.toDouble() ?? 0
             ..rank = r.rank
-            ..tier = DeckTier.values.asNameMap()[j['tier']] ?? DeckTier.few;
+            // 'rogue' = el F de antes (Rogue/Local).
+            ..tier = DeckTier.values.asNameMap()[j['tier'] == 'rogue' ? 'f' : j['tier']] ?? DeckTier.few;
           final pilots = j['pilots'];
           if (pilots is List) s.pilots.addAll(pilots.whereType<String>());
           final tc = (j['tc'] as List?) ?? const [0, 0];

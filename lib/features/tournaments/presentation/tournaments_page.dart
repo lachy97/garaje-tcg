@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../duel/presentation/duel_page.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -8,9 +7,9 @@ import 'package:intl/intl.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
+import '../../../app/widgets/home_actions.dart';
 import '../../../app/widgets/sync_widgets.dart';
 import '../../../core/db/app_database.dart';
-import '../../../core/db/database_provider.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/registrations/registrations.dart';
 import '../../../core/play/play.dart';
@@ -27,8 +26,7 @@ class TournamentsFilter extends Notifier<({String? season, bool newestFirst})> {
   @override
   ({String? season, bool newestFirst}) build() => (season: null, newestFirst: true);
 
-  void setSeason(String? id) => state = (season: id, newestFirst: state.newestFirst);
-  void toggleOrder() => state = (season: state.season, newestFirst: !state.newestFirst);
+  void setSeason(String? id) => state = (season: id, newestFirst: true);
 }
 
 final tournamentsFilterProvider =
@@ -81,43 +79,20 @@ class TournamentsPage extends ConsumerWidget {
             // Para poder arrastrar y sincronizar aunque la lista sea corta.
             physics: const AlwaysScrollableScrollPhysics(),
             slivers: [
-              SliverToBoxAdapter(
-                child: Stack(
-                  children: [
-                    const Padding(
-                      padding: EdgeInsets.only(top: 16, bottom: 4),
-                      child: Center(
-                        child: Column(
-                          children: [
-                            // El logo ya lleva el nombre.
-                            GlowLogo(size: 120),
-                          ],
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Row(
-                        children: [
-                          // Calculadora de vida para un duelo libre.
-                          IconButton(
-                            tooltip: 'Calculadora de vida',
-                            onPressed: () => Navigator.of(context, rootNavigator: true)
-                                .push(MaterialPageRoute<void>(builder: (_) => const DuelPage())),
-                            icon: const Icon(Icons.calculate_outlined),
-                          ),
-                          const SyncStatusIcon(),
-                          IconButton(
-                            tooltip: 'Ajustes',
-                            onPressed: () => context.push('/ajustes'),
-                            icon: Icon(Icons.settings_outlined,
-                                color: AppColors.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              // Barra fija: calculadora, sincronización y ajustes siempre a
+              // la vista (igual que en Datos y Jugadores); el logo se pliega.
+              SliverAppBar(
+                pinned: true,
+                automaticallyImplyLeading: false,
+                expandedHeight: 152,
+                actions: const [HomeActions()],
+                flexibleSpace: const FlexibleSpaceBar(
+                  collapseMode: CollapseMode.pin,
+                  background: Padding(
+                    padding: EdgeInsets.only(top: 16, bottom: 4),
+                    // El logo ya lleva el nombre.
+                    child: Center(child: GlowLogo(size: 120)),
+                  ),
                 ),
               ),
               // Quien juega (tenga el rol que tenga): su mesa de la ronda actual.
@@ -158,7 +133,7 @@ class TournamentsPage extends ConsumerWidget {
                       ),
                     ];
                   }
-                  // Temporada y orden. Los torneos en juego salen siempre.
+                  // Temporada. Los torneos en juego salen siempre.
                   final filter = ref.watch(tournamentsFilterProvider);
                   final seasons = ref.watch(seasonListProvider).value ?? const <Season>[];
                   final season = seasons.isEmpty || filter.season == kAllSeasons
@@ -172,30 +147,22 @@ class TournamentsPage extends ConsumerWidget {
                           t.status == TournamentStatus.topCut ||
                           inSeason(t))
                         t,
-                  ]..sort((a, b) => filter.newestFirst ? b.date.compareTo(a.date) : a.date.compareTo(b.date));
+                  ]..sort((a, b) => b.date.compareTo(a.date));
+                  // Selector de temporada centrado bajo el logo (más recientes primero).
                   final bar = SliverToBoxAdapter(
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: seasons.isEmpty
-                              ? const SizedBox.shrink()
-                              : SeasonPicker(
-                                  seasons: seasons,
-                                  selected: season ?? pickSeason(seasons, null),
-                                  allowAll: true,
-                                  allSelected: season == null,
-                                  onChanged: (v) => ref
-                                      .read(tournamentsFilterProvider.notifier)
-                                      .setSeason(v?.id ?? kAllSeasons),
-                                ),
-                        ),
-                        IconButton(
-                          tooltip: filter.newestFirst ? 'Más recientes primero' : 'Más antiguos primero',
-                          onPressed: () => ref.read(tournamentsFilterProvider.notifier).toggleOrder(),
-                          icon: Icon(filter.newestFirst ? Icons.arrow_downward : Icons.arrow_upward),
-                        ),
-                      ],
-                    ),
+                    child: seasons.isEmpty
+                        ? const SizedBox.shrink()
+                        : Center(
+                            child: SeasonPicker(
+                              seasons: seasons,
+                              selected: season ?? pickSeason(seasons, null),
+                              allowAll: true,
+                              allSelected: season == null,
+                              onChanged: (v) => ref
+                                  .read(tournamentsFilterProvider.notifier)
+                                  .setSeason(v?.id ?? kAllSeasons),
+                            ),
+                          ),
                   );
                   // Agrupados: en juego primero, luego inscripción y terminados.
                   final live = [
@@ -287,32 +254,7 @@ class _TournamentTile extends ConsumerWidget {
               ],
             ),
           ),
-          if (ref.watch(permissionsProvider).canManageTournament(isOwner: true))
-          PopupMenuButton<String>(
-            icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
-            onSelected: (_) => runGuarded(context, () async {
-              final ok = await confirmDialog(
-                context,
-                title: 'Eliminar torneo',
-                message: '¿Eliminar "${t.name}"? Sus puntos se quitarán del ranking.',
-                confirm: 'Eliminar',
-                danger: true,
-              );
-              if (!ok) return;
-              final dao = ref.read(tournamentsDaoProvider);
-              await dao.softDelete(t.id);
-              if (!context.mounted) return;
-              showMessage(
-                context,
-                '"${t.name}" eliminado',
-                actionLabel: 'Deshacer',
-                onAction: () => dao.restore(t.id),
-              );
-            }),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'delete', child: Text('Eliminar')),
-            ],
-          ),
+          // Eliminar: dentro del torneo, en su menú ⋮ (aquí era fácil tocarlo sin querer).
         ],
       ),
     );

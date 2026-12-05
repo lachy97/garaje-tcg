@@ -21,6 +21,7 @@ import 'deck_tier_table.dart' show TierBadge, f1;
 import 'decks_page.dart' show seasonDecksProvider;
 import '../../../core/auth/auth_providers.dart';
 import '../../account/locked.dart';
+import '../../../app/widgets/app_tab_bar.dart';
 
 final _deckEntriesProvider = StreamProvider.autoDispose
     .family<List<DeckTournamentEntry>, (String, String)>((ref, key) {
@@ -86,21 +87,13 @@ class _DeckDetailPageState extends ConsumerState<DeckDetailPage> {
           child: Scaffold(
             appBar: AppBar(
               title: NameTitle(title),
-              bottom: TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.center,
-                labelColor: AppColors.neon,
-                unselectedLabelColor: AppColors.textSecondary,
-                indicatorColor: AppColors.neon,
-                dividerColor: Colors.transparent,
-                tabs: [
-                  Tab(text: 'Resumen'),
-                  Tab(text: 'Pilotos'),
-                  Tab(text: 'Rivales'),
-                  Tab(text: 'Torneos'),
-                  Tab(text: 'Partidas'),
-                ],
-              ),
+              bottom: const AppTabBar(tabs: [
+                AppTab(Icons.insights_outlined, 'Resumen'),
+                AppTab(Icons.person_outline, 'Pilotos'),
+                AppTab(Icons.compare_arrows, 'Rivales'),
+                AppTab(Icons.emoji_events_outlined, 'Torneos'),
+                AppTab(Icons.history, 'Partidas'),
+              ]),
             ),
             body: AsyncView(
               value: profile,
@@ -633,8 +626,8 @@ class _Header extends StatelessWidget {
                 deck.tier == DeckTier.few
                     ? 'Pocos datos: con menos de ${DeckStats.minEntries} inscripciones no entra en un tier. '
                         'Su Poder, solo como referencia:'
-                    : deck.tier == DeckTier.rogue
-                        ? 'Rogue/Local: ningún Top Cut en el periodo. Su Poder, como referencia:'
+                    : deck.tier == DeckTier.f
+                        ? 'Tier F: ${deck.entries} inscripciones y ningún Top Cut en el periodo. Su Poder, como referencia:'
                         : 'Cómo se calcula su Poder:',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
             const SizedBox(height: 6),

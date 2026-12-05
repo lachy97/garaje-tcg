@@ -14,7 +14,8 @@ WHERE tbl = 'players' AND deleted = 0 AND lower(trim(json_extract(data, '$.nickn
 -- 3) Torneos del 08/11/2026.
 SELECT 'torneo' AS que, id, json_extract(data, '$.name') AS nombre, json_extract(data, '$.date') AS fecha
 FROM sync_rows
-WHERE tbl = 'tournaments' AND deleted = 0 AND json_extract(data, '$.date') LIKE '2026-11-08%';
+WHERE tbl = 'tournaments' AND deleted = 0 AND json_extract(data, '$.deleted_at') IS NULL
+  AND json_extract(data, '$.date') LIKE '2026-11-08%';
 
 -- 4) Su inscripción en ese torneo y el mazo que tiene ahora.
 SELECT 'inscripcion' AS que, tp.id, json_extract(d.data, '$.name') AS mazo_actual
@@ -22,8 +23,10 @@ FROM sync_rows tp
 LEFT JOIN sync_rows d ON d.community_id = tp.community_id AND d.tbl = 'decks'
   AND d.id = json_extract(tp.data, '$.deck_id')
 WHERE tp.tbl = 'tournament_players' AND tp.deleted = 0
+  AND json_extract(tp.data, '$.deleted_at') IS NULL
   AND json_extract(tp.data, '$.tournament_id') IN (
     SELECT id FROM sync_rows WHERE tbl = 'tournaments' AND deleted = 0
+      AND json_extract(data, '$.deleted_at') IS NULL
       AND json_extract(data, '$.date') LIKE '2026-11-08%')
   AND json_extract(tp.data, '$.player_id') IN (
     SELECT id FROM sync_rows WHERE tbl = 'players' AND deleted = 0

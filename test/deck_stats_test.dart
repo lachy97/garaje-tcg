@@ -77,7 +77,7 @@ void main() {
     expect(by['tw']!.topLosses, 1);
   });
 
-  test('Poder: 50 = mazo promedio; tiers, Rogue/Local y Pocos datos', () {
+  test('Poder: 50 = mazo promedio; tiers, F y Pocos datos', () {
     List<DeckEntryRow> many(String deck, int n, {int tops = 0, int wins = 0}) => [
           for (var i = 0; i < n; i++)
             _e(deck, '$deck$i', top: 8, n: 32, pos: i < wins ? 1 : (i < tops ? 5 : 20), pts: i < wins ? 500 : (i < tops ? 100 : 0)),
@@ -100,9 +100,9 @@ void main() {
     expect(by['meta']!.score, greaterThan(by['mid']!.score));
     expect(by['mid']!.score, greaterThan(by['low']!.score));
     expect(by['meta']!.tier, DeckTier.s);
-    expect(by['rog']!.tier, DeckTier.rogue, reason: '4 inscripciones sin Top Cut');
+    expect(by['rog']!.tier, DeckTier.f, reason: '4 inscripciones sin Top Cut');
     expect(by['one']!.tier, DeckTier.few, reason: '1 inscripción, aunque ganó');
-    // Orden: S … D, Rogue/Local, Pocos datos.
+    // Orden: S … D, F, Pocos datos.
     expect(list.map((d) => d.deckId).toList().sublist(3), ['rog', 'one']);
     expect([for (final d in list) d.rank], [1, 2, 3, 4, 5]);
   });

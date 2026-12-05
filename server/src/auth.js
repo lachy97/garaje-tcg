@@ -28,7 +28,9 @@ export function publicAccount(row) {
     id: row.id,
     username: row.username,
     email: row.email,
+    // Nombre (se muestra en toda la app) y apodo opcional.
     nickname: row.nickname,
+    alias: row.alias ?? null,
     phone: row.phone ?? null,
     role: row.role,
     playerId: row.player_id ?? null,
@@ -57,11 +59,18 @@ export async function syncLinkedPlayer(db, now, account, updatedBy) {
   if (!r?.data) return;
   const data = JSON.parse(r.data);
   const nickname = String(account.nickname ?? '').trim();
+  const alias = String(account.alias ?? '').trim();
   const phone = account.phone ? String(account.phone) : null;
   const stmts = [];
   let changed = false;
   if (nickname && data.nickname !== nickname) {
     data.nickname = nickname;
+    changed = true;
+  }
+  // El apodo de la cuenta pasa a la ficha; si la cuenta no tiene, la cuenta
+  // toma el de la ficha.
+  if (alias && data.full_name !== alias) {
+    data.full_name = alias;
     changed = true;
   }
   if (phone && data.phone !== phone) {
@@ -80,6 +89,11 @@ export async function syncLinkedPlayer(db, now, account, updatedBy) {
             WHERE community_id = ?5 AND tbl = 'players' AND id = ?6`,
         )
         .bind(JSON.stringify(data), Math.max(now, Number(r.changed_at ?? 0) + 1), updatedBy, now, community, pid),
+    );
+  }
+  if (!alias && data.full_name) {
+    stmts.push(
+      db.prepare('UPDATE accounts SET alias = ?, updated_at = ? WHERE id = ?').bind(String(data.full_name), iso, account.id),
     );
   }
   if (!phone && data.phone) {
@@ -307,7 +321,7 @@ export class AuthService {
 
   // ───────────────────── Cuenta ─────────────────────
 
-  async register({ username, email, password, nickname, phone }) {
+  async register({ username, email, password, nickname, alias, phone }) {
     // Contra el registro masivo (gastaría el cupo de correos).
     await this.limit(`register:${this.ip}`, 5, 60, 'Demasiadas cuentas nuevas desde esta conexión. Espera una hora.');
     for (const e of [
@@ -349,14 +363,15 @@ export class AuthService {
     }
     await this.db
       .prepare(
-        `INSERT INTO accounts (id, username, email, nickname, phone, role, verified, salt, hash, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, username, email, nickname, alias, phone, role, verified, salt, hash, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
         user,
         mail,
         String(nickname).trim(),
+        typeof alias === 'string' && alias.trim() ? alias.trim().slice(0, 30) : null,
         phoneClean || null,
         role,
         salt,
@@ -510,6 +525,37 @@ export class AuthService {
       throw new ApiError(403, 'Solo puedes gestionar cuentas de jugadores, ayudantes y árbitros de tu comunidad.');
     }
     return a;
+  }
+
+  /**
+   * Cuentas sin confirmar de la comunidad (el administrador, todas), para
+   * avisar a quien las gestiona. Solo las que llevan más de 10 min sin
+   * confirmar (antes, lo normal es que el jugador ponga su código) y de los
+   * últimos 7 días. Pocas filas: se pide en cada sincronización.
+   */
+  async pendingAccounts(token) {
+    const me = await this.requireManager(token);
+    const now = this.now();
+    const from = new Date(now - 7 * 24 * 60 * MIN).toISOString();
+    const to = new Date(now - 10 * MIN).toISOString();
+    const sql =
+      'SELECT id, username, nickname, alias, created_at FROM accounts WHERE verified = 0 AND created_at >= ? AND created_at <= ?';
+    const r =
+      me.role === 'admin'
+        ? await this.db.prepare(`${sql} ORDER BY created_at DESC LIMIT 20`).bind(from, to).all()
+        : await this.db
+            .prepare(`${sql} AND community_id = ? ORDER BY created_at DESC LIMIT 20`)
+            .bind(from, to, me.community_id)
+            .all();
+    return {
+      accounts: (r.results ?? []).map((a) => ({
+        id: a.id,
+        username: a.username,
+        nickname: a.nickname,
+        alias: a.alias ?? null,
+        createdAt: a.created_at,
+      })),
+    };
   }
 
   async listAccounts(token) {

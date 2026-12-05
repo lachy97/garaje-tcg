@@ -188,32 +188,39 @@ enum DuelTheme {
   AppPalette get palette => _own ?? (_app == AppColorTheme.artico ? _app!.light : _app!.dark);
 }
 
-/// Tema elegido. Es un ajuste del teléfono (no un dato de la partida): se
-/// recuerda para la próxima vez.
-class DuelThemeController extends Notifier<DuelTheme> {
-  static const _key = 'duel.theme';
+/// Tema elegido para la calculadora. null = **el mismo de la app** (por
+/// defecto); quien quiera otro lo elige en Opciones de la calculadora. Es un
+/// ajuste del teléfono: se recuerda para la próxima vez. (Clave nueva desde
+/// la 0.4.1: todos empiezan con el tema de la app.)
+class DuelThemeController extends Notifier<DuelTheme?> {
+  static const _key = 'duel.themeChoice';
 
   @override
-  DuelTheme build() {
+  DuelTheme? build() {
     SharedPreferences.getInstance()
         .then((p) {
           final v = DuelTheme.values.where((t) => t.name == p.getString(_key)).firstOrNull;
           if (v != null && ref.mounted && state != v) state = v;
         })
         .catchError((_) {});
-    return DuelTheme.neon;
+    return null;
   }
 
-  Future<void> set(DuelTheme v) async {
+  /// null: volver al tema de la app.
+  Future<void> set(DuelTheme? v) async {
     state = v;
     try {
       final p = await SharedPreferences.getInstance();
-      await p.setString(_key, v.name);
+      if (v == null) {
+        await p.remove(_key);
+      } else {
+        await p.setString(_key, v.name);
+      }
     } catch (_) {}
   }
 }
 
-final duelThemeProvider = NotifierProvider<DuelThemeController, DuelTheme>(DuelThemeController.new);
+final duelThemeProvider = NotifierProvider<DuelThemeController, DuelTheme?>(DuelThemeController.new);
 
 /// Giro de cada lado de la calculadora, en cuartos de vuelta ([abajo,
 /// arriba]; cada toque, 90° más). Como el tema, es un ajuste del teléfono: se

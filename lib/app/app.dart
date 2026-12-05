@@ -64,12 +64,45 @@ class GarajeTcgApp extends ConsumerWidget {
       // Licencia: si no es válida se muestra la pantalla de bloqueo.
       // Letra del teléfono: se respeta hasta un 130 % para que las pantallas
       // no se rompan con la letra más grande.
-      builder: (context, child) => MediaQuery.withClampedTextScaling(
-        maxScaleFactor: 1.3,
-        // Sin sesión: primero la pantalla de inicio (iniciar sesión, crear
-        // cuenta o seguir sin cuenta); después, la licencia.
-        child: _UpdateBanner(
-          child: StartGate(child: child ?? const SizedBox()),
+      builder: (context, child) => _PhoneWidth(
+        background: palette.background,
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.3,
+          // Sin sesión: primero la pantalla de inicio (iniciar sesión, crear
+          // cuenta o seguir sin cuenta); después, la licencia.
+          child: _UpdateBanner(
+            child: StartGate(child: child ?? const SizedBox()),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// En pantallas anchas (la web en un ordenador, tabletas) la app se ve con
+/// el ancho de un teléfono, centrada: las pantallas están pensadas para el
+/// móvil y estiradas se ven mal (tarjetas gigantes, filas muy largas).
+class _PhoneWidth extends StatelessWidget {
+  const _PhoneWidth({required this.background, required this.child});
+
+  static const maxWidth = 560.0;
+
+  final Color background;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    if (mq.size.width <= maxWidth + 80) return child;
+    return ColoredBox(
+      color: Color.lerp(background, Colors.black, 0.35)!,
+      child: Center(
+        child: SizedBox(
+          width: maxWidth,
+          child: MediaQuery(
+            data: mq.copyWith(size: Size(maxWidth, mq.size.height)),
+            child: ClipRect(child: child),
+          ),
         ),
       ),
     );

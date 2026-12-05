@@ -123,7 +123,7 @@ test('jugador: baja solo lo que puede ver', async () => {
   const p2 = r.data.rows.find((x) => x.id === 'p2');
   assert.equal(p2.data.nickname, 'Otro');
   assert.equal(p2.data.phone, null);
-  assert.equal(p2.data.full_name, null);
+  assert.equal(p2.data.full_name, 'Otro Nombre'); // el apodo es público (1.22)
   assert.equal(r.data.rows.find((x) => x.id === 'p1').data.phone, '555');
 
   // Sin cambios: nada.

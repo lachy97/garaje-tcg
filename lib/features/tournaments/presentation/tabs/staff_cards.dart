@@ -102,7 +102,7 @@ class CheckInCard extends ConsumerWidget {
 }
 
 /// Árbitro del torneo (organizador): uno solo, elegido antes de empezar
-/// entre las cuentas con rol Árbitro. Ve todas las partidas y
+/// entre las cuentas con rol Árbitro, el organizador y el administrador. Ve todas las partidas y
 /// penalizaciones y, desde su móvil, pone resultados, tiempo extra y
 /// penalizaciones. No puede jugar el torneo.
 class JudgesCard extends ConsumerWidget {
@@ -223,7 +223,7 @@ class _JudgesSheet extends ConsumerWidget {
                 'Uno por torneo, elegido antes de empezar. Ve todas las partidas y penalizaciones de este '
                 'torneo (sin teléfonos ni cover) y, desde "Vista de sala", pone resultados, tiempo extra y '
                 'penalizaciones. No puede jugar el torneo. Salen las cuentas con rol Árbitro (se lo das en '
-                'Ajustes → Cuenta → Cuentas).',
+                'Ajustes → Cuenta → Cuentas), el organizador y el administrador.',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),
@@ -243,7 +243,7 @@ class _JudgesSheet extends ConsumerWidget {
                 leading: Icon(a.id == current ? Icons.radio_button_checked : Icons.radio_button_off,
                     color: AppColors.neon),
                 title: Text(a.nickname),
-                subtitle: Text('@${a.username}'),
+                subtitle: Text('@${a.username} · ${AppRole.fromName(a.role).label}'),
                 onTap: () => pick(a),
               ),
             if (snap.hasData && all.isEmpty)

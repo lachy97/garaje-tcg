@@ -15,7 +15,7 @@ Color tierColor(DeckTier t) => switch (t) {
       DeckTier.b => AppColors.draw,
       DeckTier.c => AppColors.textSecondary,
       DeckTier.d => AppColors.textSecondary,
-      DeckTier.rogue => AppColors.textDisabled,
+      DeckTier.f => AppColors.textDisabled,
       DeckTier.few => AppColors.textDisabled,
     };
 

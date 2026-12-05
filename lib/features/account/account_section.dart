@@ -6,6 +6,9 @@ import '../../app/widgets/brand.dart';
 import '../../app/widgets/common.dart';
 import '../../core/auth/account.dart';
 import '../../core/auth/auth_providers.dart';
+import '../../core/auth/auth_rules.dart';
+import '../../core/auth/http_auth_api.dart';
+import '../../core/sync/sync_service.dart';
 import 'accounts_admin_page.dart';
 import 'auth_pages.dart';
 
@@ -90,6 +93,8 @@ class _LoggedIn extends ConsumerWidget {
                 children: [
                   Text(account.nickname,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  if (account.alias != null && account.alias!.trim().isNotEmpty)
+                    Text('"${account.alias}"', style: const TextStyle(fontSize: 13)),
                   Text('@${account.username} · ${account.email}',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
@@ -139,6 +144,13 @@ class _LoggedIn extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 12),
+        // Nombre (obligatorio), apodo y teléfono: de la cuenta y de su ficha.
+        OutlinedButton.icon(
+          onPressed: () => showDialog<void>(context: context, builder: (_) => EditMyNameDialog(account: account)),
+          icon: const Icon(Icons.edit_outlined),
+          label: const Text('Editar nombre y apodo'),
+        ),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: () => openAuthPage<bool>(
             context,
@@ -180,6 +192,106 @@ class _LoggedIn extends ConsumerWidget {
           child: Text('Cerrar sesión en todos los teléfonos',
               style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
         ),
+      ],
+    );
+  }
+}
+
+/// Editar el nombre (obligatorio, se muestra en toda la app), el apodo y el
+/// teléfono de la cuenta. Si tiene ficha vinculada, la ficha cambia igual
+/// (lo hace el servidor: `POST /v1/me/profile`).
+class EditMyNameDialog extends ConsumerStatefulWidget {
+  const EditMyNameDialog({super.key, required this.account});
+
+  final Account account;
+
+  @override
+  ConsumerState<EditMyNameDialog> createState() => _EditMyNameDialogState();
+}
+
+class _EditMyNameDialogState extends ConsumerState<EditMyNameDialog> {
+  final _form = GlobalKey<FormState>();
+  late final _name = TextEditingController(text: widget.account.nickname);
+  late final _alias = TextEditingController(text: widget.account.alias ?? '');
+  late final _phone = TextEditingController(text: widget.account.phone ?? '');
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _alias.dispose();
+    _phone.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    final api = ref.read(authApiProvider);
+    final session = ref.read(sessionProvider).value;
+    if (api is! HttpAuthApi || session == null) {
+      showMessage(context, 'Necesitas conexión con el servidor para guardar.', error: true);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await api.request('POST', 'v1/me/profile', token: session.token, body: {
+        'nickname': _name.text.trim(),
+        'alias': _alias.text.trim(),
+        'phone': _phone.text.trim(),
+      });
+      await ref.read(sessionProvider.notifier).refreshAccount();
+      // Baja la ficha con el nombre nuevo.
+      ref.read(syncControllerProvider.notifier).sync().catchError((_) {});
+      if (mounted) {
+        Navigator.pop(context);
+        showMessage(context, 'Datos guardados');
+      }
+    } on AuthException catch (e) {
+      if (mounted) showMessage(context, e.message, error: true);
+    } catch (e) {
+      if (mounted) showMessage(context, 'No se pudo guardar: $e', error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Nombre y apodo'),
+      content: Form(
+        key: _form,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _name,
+                maxLength: 30,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(labelText: 'Nombre *', helperText: 'Sale en el ranking y en los torneos'),
+                validator: (v) => AuthRules.validateNickname(v ?? ''),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _alias,
+                maxLength: 30,
+                decoration: const InputDecoration(labelText: 'Apodo (opcional)'),
+              ),
+              const SizedBox(height: 8),
+              TextFormField(
+                controller: _phone,
+                keyboardType: TextInputType.phone,
+                decoration: const InputDecoration(labelText: 'Teléfono (opcional)'),
+                validator: (v) => AuthRules.validatePhone(v ?? ''),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(onPressed: _busy ? null : _save, child: const Text('Guardar')),
       ],
     );
   }

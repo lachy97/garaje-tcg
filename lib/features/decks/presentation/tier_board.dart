@@ -321,7 +321,6 @@ Future<void> showTierStyleDialog(BuildContext context, WidgetRef ref, DeckTier t
         return AlertDialog(
           actionsOverflowButtonSpacing: 10,
           title: Text(switch (tier) {
-            DeckTier.rogue => 'Etiqueta de Rogue/Local',
             DeckTier.few => 'Etiqueta de Pocos datos',
             _ => 'Etiqueta del tier ${tier.label}',
           }),
@@ -505,7 +504,7 @@ class TierListPoster extends StatelessWidget {
               Expanded(
                 child: Text(
                   '${decks.length} mazos · Tier según el Poder (conversión, winrate, rendimiento e impacto '
-                  'frente al mazo promedio) · S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · Rogue/Local: '
+                  'frente al mazo promedio) · S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · F: '
                   'sin Top Cut · Pocos datos: menos de 3 inscripciones.',
                   style: const TextStyle(fontSize: 14, color: muted),
                 ),

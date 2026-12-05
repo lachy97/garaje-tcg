@@ -26,10 +26,10 @@ class HttpTransport {
       final res = await http.Response.fromStream(await _client.send(req).timeout(timeout)).timeout(timeout);
       return (res.statusCode, res.body);
     } on TimeoutException {
-      throw const AuthNetworkException('El servidor no responde. Revisa la conexión (o prueba con VPN).');
+      throw const AuthNetworkException('El servidor no responde. Revisa la conexión.');
     } on http.ClientException {
       throw const AuthNetworkException(
-          'Sin conexión con el servidor. Revisa los datos o el wifi, y que la VPN esté activada.');
+          'Sin conexión con el servidor. Revisa los datos o el wifi.');
     }
   }
 }

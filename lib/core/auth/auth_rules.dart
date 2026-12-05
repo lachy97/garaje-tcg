@@ -60,8 +60,8 @@ abstract final class AuthRules {
 
   static String? validateNickname(String s) {
     final t = s.trim();
-    if (t.isEmpty) return 'Escribe tu apodo';
-    if (t.length > 30) return 'El apodo puede tener como máximo 30 caracteres';
+    if (t.isEmpty) return 'Escribe tu nombre';
+    if (t.length > 30) return 'El nombre puede tener como máximo 30 caracteres';
     return null;
   }
 

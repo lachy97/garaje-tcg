@@ -205,6 +205,7 @@ class LocalAuthApi implements AuthApi {
     required String email,
     required String password,
     required String nickname,
+    String? alias,
     String? phone,
   }) async {
     for (final error in [
@@ -238,6 +239,7 @@ class LocalAuthApi implements AuthApi {
         username: user,
         email: mail,
         nickname: nickname.trim(),
+        alias: (alias?.trim().isEmpty ?? true) ? null : alias!.trim(),
         phone: (phoneClean?.isEmpty ?? true) ? null : phoneClean,
         role: makeAdmin ? AppRole.admin : AppRole.player,
         createdAt: _now(),

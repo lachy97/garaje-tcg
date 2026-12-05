@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../app/widgets/home_actions.dart';
+
 import '../../../app/theme.dart';
 import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
@@ -39,9 +41,9 @@ class _PlayersPageState extends ConsumerState<PlayersPage> {
     final perms = ref.watch(permissionsProvider);
     if (!perms.canSeeAllPlayers) {
       final mine = perms.playerId;
-      if (mine != null) return PlayerProfilePage(playerId: mine);
+      if (mine != null) return PlayerProfilePage(playerId: mine, home: true);
       return Scaffold(
-        appBar: AppBar(title: const Text('MI PERFIL')),
+        appBar: AppBar(title: const Text('MI PERFIL'), actions: const [HomeActions()]),
         body: perms.visitor
             ? const EmptyState(
                 icon: Icons.person_outline,
@@ -72,6 +74,7 @@ class _PlayersPageState extends ConsumerState<PlayersPage> {
               icon: const Icon(Icons.account_circle_outlined),
               onPressed: () => context.push('/jugadores/${perms.playerId}'),
             ),
+          const HomeActions(),
         ],
       ),
       body: Column(
@@ -347,15 +350,17 @@ class _PlayerFormDialogState extends ConsumerState<_PlayerFormDialog> {
                 autofocus: widget.player == null,
                 maxLength: 40,
                 textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nickname *'),
+                // La columna `nickname` guarda el NOMBRE (obligatorio, se
+                // muestra en toda la app); `full_name`, el apodo (opcional).
+                decoration: const InputDecoration(labelText: 'Nombre *'),
                 validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Escribe un nickname' : null,
+                    (v == null || v.trim().isEmpty) ? 'Escribe el nombre' : null,
               ),
               const SizedBox(height: 8),
               TextFormField(
                 controller: _name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nombre (opcional)'),
+                maxLength: 40,
+                decoration: const InputDecoration(labelText: 'Apodo (opcional)'),
               ),
               const SizedBox(height: 8),
               TextFormField(

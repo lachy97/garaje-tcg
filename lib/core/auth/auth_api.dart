@@ -41,6 +41,7 @@ abstract interface class AuthApi {
     required String email,
     required String password,
     required String nickname,
+    String? alias,
     String? phone,
   });
 

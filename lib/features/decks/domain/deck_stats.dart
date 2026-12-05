@@ -77,9 +77,9 @@ class DeckEntryRow {
 }
 
 /// Tiers de la tier list (en este orden en la pantalla y en la imagen):
-/// S, A, B, C, D por el Poder; [rogue] = Rogue/Local (3 o más inscripciones
-/// y ningún Top Cut); [few] = pocos datos (menos de 3 inscripciones).
-enum DeckTier { s, a, b, c, d, rogue, few }
+/// S, A, B, C, D por el Poder; [f] = F, los peores: 3 o más inscripciones y
+/// ningún Top Cut; [few] = pocos datos (menos de 3 inscripciones).
+enum DeckTier { s, a, b, c, d, f, few }
 
 extension DeckTierLabel on DeckTier {
   String get label => switch (this) {
@@ -88,7 +88,7 @@ extension DeckTierLabel on DeckTier {
         DeckTier.b => 'B',
         DeckTier.c => 'C',
         DeckTier.d => 'D',
-        DeckTier.rogue => 'R',
+        DeckTier.f => 'F',
         DeckTier.few => '–',
       };
 }
@@ -149,7 +149,7 @@ class DeckScore {
 ///   - Impacto: √(% de todos los Top Cut de la temporada).
 ///   Cada dato se compara con el mazo promedio (por inscripciones, entre los
 ///   que tienen 3 o más) y la suma se vuelve a escalar: 50 = promedio.
-///   Tiers: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · Rogue/Local = 3+
+///   Tiers: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · F = 3+
 ///   inscripciones sin Top Cut · Pocos datos = menos de 3 inscripciones.
 class DeckSeasonStats {
   DeckSeasonStats(this.deckId, this.name, {this.imagePath});
@@ -415,7 +415,7 @@ class DeckStats {
   /// Tier de un mazo ya puntuado.
   static DeckTier tierOf(DeckSeasonStats d) {
     if (d.entries < minEntries) return DeckTier.few;
-    if (d.topCuts == 0) return DeckTier.rogue;
+    if (d.topCuts == 0) return DeckTier.f;
     return tierFor(d.score);
   }
 
@@ -427,7 +427,7 @@ class DeckStats {
     return DeckTier.d;
   }
 
-  /// Calcula el Poder, asigna tier y ordena: por tier (S … D, Rogue/Local,
+  /// Calcula el Poder, asigna tier y ordena: por tier (S … D, F,
   /// Pocos datos) y dentro de cada uno por Poder (2 decimales) → Tops →
   /// inscripciones → nombre. Numera 1, 2, 3…
   static List<DeckSeasonStats> rank(List<DeckSeasonStats> list) {

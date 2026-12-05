@@ -439,4 +439,28 @@ void main() {
     );
     await db.close();
   });
+
+  test('Terminar el torneo no marca el cover de nadie', () async {
+    final db = await open();
+    if (db == null) return;
+    final s = TournamentService(db);
+    final dao = db.tournamentsDao;
+    final t = await create(db, 8, swissRounds: 3, topCut: 4);
+    final ids = [for (final r in await dao.registeredPlayers(t.id)) r.player.id];
+    await dao.setPaid(t.id, ids[0], true);
+    await dao.setPaid(t.id, ids[5], true);
+    for (var r = 0; r < 3; r++) {
+      await s.generateNextSwissRound(t.id);
+      await reportAll(db, s, t.id);
+    }
+    await s.startTopCut(t.id);
+    for (var i = 0; i < 5 && (await reload(db, t.id)).status != TournamentStatus.finished; i++) {
+      await reportAll(db, s, t.id);
+      await s.advanceTopCut(t.id);
+    }
+    expect((await reload(db, t.id)).status, TournamentStatus.finished);
+    final paid = {for (final r in await dao.registeredPlayers(t.id)) if (r.entry.paid) r.player.id};
+    expect(paid, {ids[0], ids[5]});
+    await db.close();
+  });
 }

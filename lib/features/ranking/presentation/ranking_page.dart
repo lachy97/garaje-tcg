@@ -278,19 +278,27 @@ class _MyPlace extends ConsumerWidget {
       final me = rows[i];
       final place = me.rank > 0 ? me.rank : i + 1;
       final mine = '${me.points} pts (desempate ${fmt2(me.score!.total)})';
-      String gap(RankingRow other) {
+      // Lo que le falta para [other]; null si está empatado con él.
+      String? gap(RankingRow other) {
         final d = other.points - me.points;
-        return d > 0
-            ? '$d pts'
-            : '${fmt2(RankingScore.round2(other.score!.total) - RankingScore.round2(me.score!.total))} de desempate';
+        if (d > 0) return '$d pts';
+        final s = RankingScore.round2(other.score!.total) - RankingScore.round2(me.score!.total);
+        return s > 0 ? '${fmt2(s)} de desempate' : null;
       }
 
       if (place == 1) {
         text = 'Vas 1º con $mine. ¡A defenderlo!';
       } else if (place <= 8) {
-        text = 'Vas $placeº con $mine: te faltan ${gap(rows[i - 1])} para alcanzar a ${rows[i - 1].nickname}.';
+        final up = rows[i - 1];
+        final g = gap(up);
+        text = g == null
+            ? 'Vas $placeº con $mine: estás empatado con ${up.nickname}.'
+            : 'Vas $placeº con $mine: te faltan $g para alcanzar a ${up.nickname}.';
       } else {
-        text = 'Vas $placeº con $mine: te faltan ${gap(rows[7])} para el Top 8.';
+        final g = gap(rows[7]);
+        text = g == null
+            ? 'Vas $placeº con $mine: estás empatado con el 8º (${rows[7].nickname}).'
+            : 'Vas $placeº con $mine: te faltan $g para el Top 8.';
       }
     } else if (i < 0 || rows[i].points == 0) {
       text = i < 0
@@ -302,7 +310,9 @@ class _MyPlace extends ConsumerWidget {
       text = 'Quedaste $placeº con ${me.points} pts.';
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      // Mismos márgenes que el buscador y la tabla de debajo.
+      // NeonCard ya trae 12 de margen a los lados (como el buscador).
+      padding: const EdgeInsets.only(bottom: 4),
       child: NeonCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(
@@ -317,8 +327,10 @@ class _MyPlace extends ConsumerWidget {
   }
 }
 
-/// Filtro por mazo del ranking: un campo con borde igual que el buscador.
-class _DeckFilter extends StatelessWidget {
+/// Filtro por mazo del ranking: un campo con borde igual que el buscador,
+/// en el que se puede escribir para buscar el mazo (sin tildes) o elegirlo
+/// de la lista.
+class _DeckFilter extends StatefulWidget {
   const _DeckFilter({required this.value, required this.decks, required this.onChanged});
 
   final String? value;
@@ -326,24 +338,58 @@ class _DeckFilter extends StatelessWidget {
   final ValueChanged<String?> onChanged;
 
   @override
+  State<_DeckFilter> createState() => _DeckFilterState();
+}
+
+class _DeckFilterState extends State<_DeckFilter> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return DropdownButtonFormField<String?>(
-      // Se reconstruye si el mazo elegido deja de existir.
-      key: ValueKey(decks.contains(value) ? value : null),
-      initialValue: decks.contains(value) ? value : null,
-      isExpanded: true,
-      isDense: true,
-      borderRadius: BorderRadius.circular(12),
-      decoration: const InputDecoration(
-        isDense: true,
-        prefixIcon: Icon(Icons.style_outlined),
+    final value = widget.decks.contains(widget.value) ? widget.value : null;
+    return LayoutBuilder(
+      builder: (context, c) => DropdownMenu<String?>(
+        // Se reconstruye si el mazo elegido deja de existir.
+        key: ValueKey(value),
+        controller: _text,
+        initialSelection: value,
+        width: c.maxWidth,
+        menuHeight: 320,
+        hintText: 'Mazo',
+        enableFilter: true,
+        requestFocusOnTap: true,
+        filterCallback: (entries, filter) {
+          // Al abrir con un mazo elegido se ven todos.
+          if (filter.isEmpty || filter == (value ?? '')) return entries;
+          return [for (final e in entries) if (matchesSearch(filter, [e.label])) e];
+        },
+        trailingIcon: value == null
+            ? null
+            : IconButton(
+                tooltip: 'Todos los mazos',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  _text.clear();
+                  widget.onChanged(null);
+                },
+              ),
+        // Mismo alto que el buscador.
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              constraints: const BoxConstraints(maxHeight: 48),
+            ),
+        dropdownMenuEntries: [
+          for (final d in widget.decks) DropdownMenuEntry<String?>(value: d, label: d),
+        ],
+        onSelected: widget.onChanged,
       ),
-      items: [
-        const DropdownMenuItem<String?>(value: null, child: Text('Todos los mazos', overflow: TextOverflow.ellipsis)),
-        for (final d in decks)
-          DropdownMenuItem<String?>(value: d, child: Text(d, overflow: TextOverflow.ellipsis)),
-      ],
-      onChanged: onChanged,
     );
   }
 }

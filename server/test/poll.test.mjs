@@ -53,7 +53,7 @@ test('/v1/poll: varias consultas y el latido en una sola petición', async () =>
   assert.ok(ids.includes('t1')); // en juego: lo ve toda la comunidad (1.21)
   const ana = pub.data.rows.find((x) => x.id === 'p1');
   assert.equal(ana.data.phone, null);
-  assert.equal(ana.data.full_name, null);
+  assert.equal(ana.data.full_name, 'Ana P'); // el apodo es público (1.22)
 
   // Ficha creada por el administrador: el organizador la puede corregir.
   await call('POST', '/v1/sync/push', { rows: [{ t: 'players', id: 'p9', changedAt: 3, data: { id: 'p9', nickname: 'X' } }] }, admin.token, 'ADM');

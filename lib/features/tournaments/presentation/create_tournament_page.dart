@@ -94,50 +94,48 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
       body: Form(
         key: _formKey,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          // Las tarjetas ya llevan su margen (12): todo queda alineado.
+          padding: const EdgeInsets.symmetric(vertical: 10),
           children: [
-            TextFormField(
-              controller: _name,
-              textCapitalization: TextCapitalization.sentences,
-              onChanged: (_) => _nameEdited = true,
-              decoration: const InputDecoration(
-                labelText: 'Nombre del torneo',
-                prefixIcon: Icon(Icons.emoji_events_outlined),
+            // Nombre, fecha y hora: mismo alto, mismo borde y mismos márgenes.
+            _FieldRow(
+              icon: Icons.emoji_events_outlined,
+              child: TextFormField(
+                controller: _name,
+                textCapitalization: TextCapitalization.sentences,
+                onChanged: (_) => _nameEdited = true,
+                style: Theme.of(context).textTheme.titleMedium,
+                decoration: const InputDecoration(
+                  hintText: 'Nombre del torneo',
+                  border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                  filled: false,
+                  isDense: true,
+                  contentPadding: EdgeInsets.symmetric(vertical: 8),
+                ),
+                validator: (v) => (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
               ),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'Escribe un nombre' : null,
+              trailing: Icon(Icons.edit, color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 12),
-            NeonCard(
+            _FieldRow(
+              icon: Icons.event,
               onTap: _pickDate,
-              child: Row(
-                children: [
-                  const Icon(Icons.event),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(DateFormat.yMMMMEEEEd('es').format(_date),
-                        style: Theme.of(context).textTheme.titleMedium),
-                  ),
-                  Icon(Icons.edit_calendar, color: AppColors.textSecondary),
-                ],
-              ),
+              child: Text(DateFormat.yMMMMEEEEd('es').format(_date),
+                  style: Theme.of(context).textTheme.titleMedium),
+              trailing: Icon(Icons.edit_calendar, color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 8),
-            NeonCard(
+            _FieldRow(
+              icon: Icons.schedule,
               onTap: _pickTime,
-              child: Row(
-                children: [
-                  const Icon(Icons.schedule),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text('Empieza a las ${DateFormat.Hm('es').format(_date)}',
-                        style: Theme.of(context).textTheme.titleMedium),
-                  ),
-                  Icon(Icons.edit, color: AppColors.textSecondary),
-                ],
-              ),
+              child: Text('Empieza a las ${DateFormat.Hm('es').format(_date)}',
+                  style: Theme.of(context).textTheme.titleMedium),
+              trailing: Icon(Icons.edit, color: AppColors.textSecondary),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: Text(
                 'Desde esa hora los jugadores ya no pueden inscribirse ni darse de baja desde la app.',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
@@ -145,6 +143,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
             ),
             const SectionLabel('Rondas Swiss antes del Top Cut'),
             NeonCard(
+              padding: _stepperPadding,
               child: Center(
                 child: NumberStepper(
                   value: _rounds,
@@ -163,6 +162,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
             ),
             const SectionLabel('Tiempo por ronda'),
             NeonCard(
+              padding: _stepperPadding,
               child: Center(
                 child: NumberStepper(
                   value: _minutes,
@@ -187,7 +187,7 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
               ),
             ),
             Padding(
-              padding: EdgeInsets.fromLTRB(16, 4, 16, 0),
+              padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
               child: Text(
                 'Toca una fila para usar esa configuración. Se puede cambiar mientras '
                 'inscribes jugadores; al generar la ronda 1 queda fija.',
@@ -210,6 +210,39 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
                 : const Icon(Icons.check),
             label: const Text('CREAR TORNEO'),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Relleno de las tarjetas de una sola fila con botones (rondas, minutos).
+const _stepperPadding = EdgeInsets.symmetric(horizontal: 16, vertical: 4);
+
+/// Fila de un dato del torneo (nombre, fecha, hora): icono, contenido y
+/// acción, con el mismo alto mínimo (56) en todas.
+class _FieldRow extends StatelessWidget {
+  const _FieldRow({required this.icon, required this.child, this.trailing, this.onTap});
+
+  final IconData icon;
+  final Widget child;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return NeonCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 56),
+        child: Row(
+          children: [
+            Icon(icon),
+            const SizedBox(width: 12),
+            Expanded(child: child),
+            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+          ],
         ),
       ),
     );

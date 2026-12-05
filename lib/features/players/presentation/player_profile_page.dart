@@ -17,15 +17,20 @@ import '../../../core/auth/auth_providers.dart';
 import '../../decks/presentation/decks_page.dart' show decksProvider;
 import '../../ranking/presentation/season_picker.dart';
 import 'players_page.dart' show showPlayerForm;
+import '../../../app/widgets/app_tab_bar.dart';
+import '../../../app/widgets/home_actions.dart';
 
 /// Perfil del jugador en tres pestañas: Resumen (datos, estadísticas, mazos
 /// usados y penalizaciones), Rivales (cara a cara con cada jugador) e
 /// Historial (partidas agrupadas por torneo). Arriba de cada pestaña se
 /// elige la temporada (o todas).
 class PlayerProfilePage extends ConsumerStatefulWidget {
-  const PlayerProfilePage({super.key, required this.playerId});
+  const PlayerProfilePage({super.key, required this.playerId, this.home = false});
 
   final String playerId;
+
+  /// Mostrada como la pestaña "Mi perfil" (con la barra fija de arriba).
+  final bool home;
 
   @override
   ConsumerState<PlayerProfilePage> createState() => _PlayerProfilePageState();
@@ -78,18 +83,14 @@ class _PlayerProfilePageState extends ConsumerState<PlayerProfilePage> {
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => showPlayerForm(context, ref, player: p),
                   ),
+                // Como pestaña "Mi perfil": la barra fija de siempre.
+                if (widget.home) const HomeActions(),
               ],
-              bottom: TabBar(
-                labelColor: AppColors.neon,
-                unselectedLabelColor: AppColors.textSecondary,
-                indicatorColor: AppColors.neon,
-                dividerColor: Colors.transparent,
-                tabs: [
-                  Tab(text: 'Resumen'),
-                  Tab(text: 'Rivales'),
-                  Tab(text: 'Historial'),
-                ],
-              ),
+              bottom: const AppTabBar(tabs: [
+                AppTab(Icons.person_outline, 'Resumen'),
+                AppTab(Icons.people_alt_outlined, 'Rivales'),
+                AppTab(Icons.history, 'Historial'),
+              ]),
             ),
             body: AsyncView(
               value: profile,
@@ -265,8 +266,9 @@ class _Header extends StatelessWidget {
                           color: AppColors.neon,
                           shadows: AppColors.textGlow(blur: 8),
                         )),
-                    if (showPrivate && p.fullName != null)
-                      Text(p.fullName!, style: const TextStyle(fontSize: 14)),
+                    // El apodo es público (el nombre es lo que se muestra).
+                    if (p.fullName != null)
+                      Text('"${p.fullName!}"', style: const TextStyle(fontSize: 14)),
                     Text('Registrado desde $since',
                         style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
                   ],
@@ -330,13 +332,16 @@ class _StatsGrid extends StatelessWidget {
     ];
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      child: GridView.count(
-        crossAxisCount: 3,
+      // Alto fijo: en pantallas anchas las casillas no crecen.
+      child: GridView(
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
-        mainAxisSpacing: 8,
-        crossAxisSpacing: 8,
-        childAspectRatio: 1.5,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 84,
+        ),
         children: [
           for (final (label, value) in tiles)
             Container(

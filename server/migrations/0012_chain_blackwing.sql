@@ -16,10 +16,12 @@ UPDATE sync_rows SET
   changed_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER),
   seq = (SELECT MAX(seq) FROM sync_rows) + rowid + 1
 WHERE tbl = 'tournament_players' AND deleted = 0
+  AND json_extract(data, '$.deleted_at') IS NULL
   AND EXISTS (SELECT 1 FROM sync_rows WHERE tbl = 'decks' AND deleted = 0
                 AND json_extract(data, '$.normalized_name') = 'chain-blackwing')
   AND json_extract(data, '$.tournament_id') IN (
     SELECT id FROM sync_rows WHERE tbl = 'tournaments' AND deleted = 0
+      AND json_extract(data, '$.deleted_at') IS NULL
       AND json_extract(data, '$.date') LIKE '2026-11-08%')
   AND json_extract(data, '$.player_id') IN (
     SELECT id FROM sync_rows WHERE tbl = 'players' AND deleted = 0
@@ -45,10 +47,12 @@ UPDATE sync_rows SET
   changed_at = CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER),
   seq = (SELECT MAX(seq) FROM sync_rows) + rowid + 1
 WHERE tbl = 'matches' AND deleted = 0
+  AND json_extract(data, '$.deleted_at') IS NULL
   AND EXISTS (SELECT 1 FROM sync_rows WHERE tbl = 'decks' AND deleted = 0
                 AND json_extract(data, '$.normalized_name') = 'chain-blackwing')
   AND json_extract(data, '$.tournament_id') IN (
     SELECT id FROM sync_rows WHERE tbl = 'tournaments' AND deleted = 0
+      AND json_extract(data, '$.deleted_at') IS NULL
       AND json_extract(data, '$.date') LIKE '2026-11-08%')
   AND (json_extract(data, '$.player1_id') IN (
          SELECT id FROM sync_rows WHERE tbl = 'players' AND deleted = 0

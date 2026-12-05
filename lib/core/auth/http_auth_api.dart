@@ -220,6 +220,7 @@ class HttpAuthApi implements AuthApi {
     required String email,
     required String password,
     required String nickname,
+    String? alias,
     String? phone,
   }) async {
     final data = await _call('POST', 'v1/auth/register', body: {
@@ -227,6 +228,7 @@ class HttpAuthApi implements AuthApi {
       'email': email,
       'password': password,
       'nickname': nickname,
+      if (alias != null && alias.trim().isNotEmpty) 'alias': alias.trim(),
       'phone': phone,
     });
     _keepDevCode(data, email, 'verify');

@@ -8,7 +8,7 @@ import '../../core/auth/account.dart';
 import '../../core/auth/auth_providers.dart';
 
 /// Bienvenida (una vez por cuenta) para jugadores y jueces: qué pueden ver,
-/// cómo se vincula su ficha y para qué hace falta la VPN.
+/// cómo se vincula su ficha y cómo funciona sin conexión.
 class WelcomeGate extends ConsumerStatefulWidget {
   const WelcomeGate({super.key, required this.child});
 
@@ -88,9 +88,8 @@ class _WelcomeSheet extends StatelessWidget {
                     ? 'Cuando el administrador vincule tu cuenta con tu ficha verás tu '
                         'historial, mazos y rivales en "Mi perfil".'
                     : 'Tu historial, tus mazos y tus rivales, en "Mi perfil".'),
-            step(Icons.vpn_lock_outlined, 'Conexión',
-                'Desde Cuba el servidor responde con VPN. Sin conexión ves lo último que '
-                    'bajó; arrastra hacia abajo para actualizar.'),
+            step(Icons.wifi_off_outlined, 'Sin conexión',
+                'Sin conexión ves lo último que bajó; arrastra hacia abajo para actualizar.'),
             const SizedBox(height: 12),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

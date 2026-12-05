@@ -41,7 +41,7 @@ class OpenRegistrationsSection extends ConsumerWidget {
             Expanded(
               child: Text(
                 'Sin conexión con el servidor: no se ven los torneos con inscripción '
-                'abierta (¿VPN activada?).',
+                'abierta.',
                 style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
               ),
             ),

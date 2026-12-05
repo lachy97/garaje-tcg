@@ -446,6 +446,8 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
       'v1/me/judging',
       'v1/registrations/mine',
       if (organizer) ...['v1/play/todo', 'v1/registrations/todo'],
+      // Cuentas nuevas sin confirmar (aviso al organizador y al administrador).
+      if (organizer) 'v1/admin/pending-accounts',
       for (final id in live) ...[
         if (account.playerId != null) 'v1/play/mine?tournament=${q(id)}',
         if (organizer || _judging.contains(id)) 'v1/play?tournament=${q(id)}',

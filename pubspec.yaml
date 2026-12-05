@@ -1,7 +1,7 @@
 name: garaje_tcg
 description: Gestión offline de torneos TCG para la comunidad Garage TCG.
 publish_to: 'none'
-version: 0.3.8+10
+version: 0.4.1+13
 
 environment:
   sdk: ^3.8.0

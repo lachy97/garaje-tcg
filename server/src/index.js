@@ -6,7 +6,7 @@ import { PlayService } from './play.js';
 import { RegistrationService } from './registrations.js';
 import { SyncService } from './sync.js';
 
-export const VERSION = '1.21.0';
+export const VERSION = '1.23.0';
 
 /** La versión web (iPhone) llama desde otro dominio: se permite (las
  *  sesiones van en la cabecera Authorization, no en cookies). */
@@ -84,7 +84,7 @@ async function route(request, env, opts) {
   // Consulta previa del navegador (CORS).
   if (m === 'OPTIONS') return new Response(null, { status: 204 });
   try {
-    // Fase 0: prueba de conexión desde Cuba.
+    // Prueba de conexión.
     if ((path === '/v1/health' || path === '/') && m === 'GET') {
       // Si la base falla, se dice por qué (para diagnosticar; no hay datos
       // de nadie en el mensaje).
@@ -143,6 +143,8 @@ async function route(request, env, opts) {
       if (path === '/v1/decklists') return json(await sync.saveDeckList(token, body));
       if (path === '/v1/admin/app-version') return json(await setMinAppBuild(env, auth, token, body));
       if (path === '/v1/admin/tournaments/rename') return json(await sync.renameTournaments(token, body));
+      // Nombre, apodo y teléfono de la propia cuenta (y de su ficha).
+      if (path === '/v1/me/profile') return json(await sync.editMe(token, body));
       const pp = path.match(/^\/v1\/players\/([^/]+)\/profile$/);
       if (pp) return json(await sync.editPlayer(token, decodeURIComponent(pp[1]), body));
       const st = path.match(/^\/v1\/tournaments\/([^/]+)\/judges(?:\/([^/]+)\/remove)?$/);
@@ -179,6 +181,7 @@ async function route(request, env, opts) {
     if (m === 'GET') {
       if (path === '/v1/me') return json(await auth.me(token));
       if (path === '/v1/admin/accounts') return json(await auth.listAccounts(token));
+      if (path === '/v1/admin/pending-accounts') return json(await auth.pendingAccounts(token));
       if (path === '/v1/admin/app-version') {
         await auth.requireAdmin(token);
         return json({ minBuild: await minAppBuild(env, true), yourBuild: request.headers.get('x-app-build') });

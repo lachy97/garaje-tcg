@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../../app/color_themes.dart';
+import '../../../app/theme_mode.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/common.dart';
 import '../application/duel_controller.dart';
@@ -219,7 +221,7 @@ class _DuelPageState extends ConsumerState<DuelPage> {
       (ctx) => Consumer(
         builder: (ctx, ref, _) {
           final theme = ref.watch(duelThemeProvider);
-          final pal = theme.palette;
+          final pal = duelPalette(ref, ctx);
           return Theme(
             data: AppTheme.build(pal),
             child: AlertDialog(
@@ -241,7 +243,11 @@ class _DuelPageState extends ConsumerState<DuelPage> {
                       alignment: WrapAlignment.center,
                       spacing: 6,
                       runSpacing: 6,
-                      children: [for (final t in DuelTheme.values) _ThemeSwatch(theme: t, selected: t == theme)],
+                      children: [
+                        // Por defecto, el mismo tema de la app.
+                        _ThemeSwatch(theme: null, selected: theme == null),
+                        for (final t in DuelTheme.values) _ThemeSwatch(theme: t, selected: t == theme),
+                      ],
                     ),
                     const Divider(height: 24),
                     ListTile(
@@ -333,7 +339,7 @@ class _DuelPageState extends ConsumerState<DuelPage> {
   @override
   Widget build(BuildContext context) {
     final m = ref.watch(duelProvider);
-    _pal = ref.watch(duelThemeProvider).palette;
+    _pal = duelPalette(ref, context);
     ref.watch(duelTurnsProvider);
     // (Otra partida en memoria: se ve la carga hasta abrir la de esta mesa.)
     if (m == null || m.matchId != widget.setup?.matchId) {
@@ -347,14 +353,33 @@ class _DuelPageState extends ConsumerState<DuelPage> {
       child: Scaffold(
         backgroundColor: _pal.background,
         body: SafeArea(
-          child: Column(
+          child: Stack(
             children: [
-              Expanded(
-                child: RotatedBox(quarterTurns: _quarterTurns(1) % 4, child: _half(m, 1, now)),
+              Column(
+                children: [
+                  Expanded(
+                    child: RotatedBox(quarterTurns: _quarterTurns(1) % 4, child: _half(m, 1, now)),
+                  ),
+                  Divider(height: 2, thickness: 2, color: _pal.neon.withValues(alpha: 0.6)),
+                  Expanded(
+                    child: RotatedBox(quarterTurns: _quarterTurns(0) % 4, child: _half(m, 0, now)),
+                  ),
+                ],
               ),
-              Divider(height: 2, thickness: 2, color: _pal.neon.withValues(alpha: 0.6)),
-              Expanded(
-                child: RotatedBox(quarterTurns: _quarterTurns(0) % 4, child: _half(m, 0, now)),
+              // Salir siempre a la vista (en la web y en iPhone no hay botón
+              // atrás): en el centro, sobre la línea entre los dos lados.
+              Align(
+                alignment: Alignment.center,
+                child: Material(
+                  color: _pal.surfaceHigh,
+                  shape: CircleBorder(side: BorderSide(color: _pal.outline)),
+                  child: IconButton(
+                    tooltip: 'Salir de la calculadora',
+                    visualDensity: VisualDensity.compact,
+                    icon: Icon(Icons.close, color: _pal.textSecondary, size: 20),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  ),
+                ),
               ),
             ],
           ),
@@ -368,12 +393,13 @@ class _DuelPageState extends ConsumerState<DuelPage> {
 class _ThemeSwatch extends ConsumerWidget {
   const _ThemeSwatch({required this.theme, required this.selected});
 
-  final DuelTheme theme;
+  /// null: "Como la app".
+  final DuelTheme? theme;
   final bool selected;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final p = theme.palette;
+    final p = theme?.palette ?? appPaletteNow(ref, context);
     return InkWell(
       borderRadius: BorderRadius.circular(12),
       onTap: () => ref.read(duelThemeProvider.notifier).set(theme),
@@ -391,7 +417,7 @@ class _ThemeSwatch extends ConsumerWidget {
               '8000',
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18, color: p.neon),
             ),
-            Text(theme.label, style: TextStyle(fontSize: 11, color: p.textSecondary)),
+            Text(theme?.label ?? 'Como la app', style: TextStyle(fontSize: 11, color: p.textSecondary)),
           ],
         ),
       ),
@@ -921,3 +947,19 @@ class _LogSheet extends ConsumerWidget {
     );
   }
 }
+
+/// Colores de la app ahora mismo (tema de Ajustes → Apariencia y modo claro
+/// u oscuro), para la calculadora cuando sigue el tema de la app.
+AppPalette appPaletteNow(WidgetRef ref, BuildContext context) {
+  final colors = ref.watch(colorThemeProvider);
+  final dark = switch (ref.watch(themeModeProvider)) {
+    ThemeMode.dark => true,
+    ThemeMode.light => false,
+    ThemeMode.system => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+  };
+  return dark ? colors.dark : colors.light;
+}
+
+/// Colores de la calculadora: su tema propio o, por defecto, el de la app.
+AppPalette duelPalette(WidgetRef ref, BuildContext context) =>
+    ref.watch(duelThemeProvider)?.palette ?? appPaletteNow(ref, context);

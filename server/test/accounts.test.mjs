@@ -115,3 +115,53 @@ test('vincular sin teléfono en la cuenta: la cuenta toma el de la ficha', async
   assert.equal(p2.data.nickname, 'Sin Tel');
   assert.equal(p2.data.phone, '5551111');
 });
+
+test('nombre obligatorio y apodo opcional: registro, vincular y /v1/me/profile (1.22)', async () => {
+  const { call, admin, org } = await setup();
+  // Registro con apodo.
+  const r = await call('POST', '/v1/auth/register', {
+    username: 'javi', email: 'javi@gmail.com', password: 'clave1234', nickname: 'Javier', alias: 'Gordito',
+  });
+  assert.equal(r.status, 200);
+  const s = (await call('POST', '/v1/auth/verify', { email: 'javi@gmail.com', code: r.data.devCode })).data.session;
+  assert.equal(s.account.nickname, 'Javier');
+  assert.equal(s.account.alias, 'Gordito');
+  // Sin nombre: no.
+  assert.equal((await call('POST', '/v1/me/profile', { nickname: ' ' }, s.token)).status, 400);
+  // Sin ficha: cambia solo la cuenta.
+  assert.equal((await call('POST', '/v1/me/profile', { nickname: 'Javier P', alias: 'Gordo' }, s.token)).status, 200);
+  let me = (await call('GET', '/v1/me', null, s.token)).data.account;
+  assert.equal(me.nickname, 'Javier P');
+  assert.equal(me.alias, 'Gordo');
+  // Al vincular, la ficha toma nombre y apodo.
+  await call('POST', '/v1/sync/push', {
+    rows: [{ t: 'players', id: 'pj', changedAt: 100, data: { id: 'pj', nickname: 'Viejo', full_name: null } }],
+  }, admin.token);
+  await call('POST', `/v1/admin/accounts/${s.account.id}/player`, { playerId: 'pj' }, org.token);
+  let pj = (await pull(call, admin.token)).find((x) => x.id === 'pj');
+  assert.equal(pj.data.nickname, 'Javier P');
+  assert.equal(pj.data.full_name, 'Gordo');
+  // Con ficha: cambia la ficha y la cuenta; el apodo lo ve cualquiera.
+  assert.equal((await call('POST', '/v1/me/profile', { nickname: 'Javier', alias: 'Gordito' }, s.token)).status, 200);
+  pj = (await pull(call, s.token)).find((x) => x.id === 'pj');
+  assert.equal(pj.data.nickname, 'Javier');
+  assert.equal(pj.data.full_name, 'Gordito');
+  me = (await call('GET', '/v1/me', null, s.token)).data.account;
+  assert.equal(me.alias, 'Gordito');
+});
+
+test('cuentas por confirmar: el organizador y el admin las ven pasados 10 min (1.22)', async () => {
+  const { call, state, admin, org, player } = await setup();
+  await call('POST', '/v1/auth/register', { username: 'nuevo', email: 'nuevo@gmail.com', password: 'clave1234', nickname: 'Nuevo' });
+  // Recién creada: aún puede poner su código.
+  assert.deepEqual((await call('GET', '/v1/admin/pending-accounts', null, org.token)).data.accounts, []);
+  state.now += 11 * 60 * 1000;
+  const list = (await call('GET', '/v1/admin/pending-accounts', null, org.token)).data.accounts;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].username, 'nuevo');
+  assert.equal((await call('GET', '/v1/admin/pending-accounts', null, admin.token)).data.accounts.length, 1);
+  assert.equal((await call('GET', '/v1/admin/pending-accounts', null, player.token)).status, 403);
+  // Confirmada a mano: ya no sale.
+  await call('POST', `/v1/admin/accounts/${list[0].id}/verify`, {}, org.token);
+  assert.equal((await call('GET', '/v1/admin/pending-accounts', null, org.token)).data.accounts.length, 0);
+});

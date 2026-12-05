@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/db/database_provider.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/auth/account.dart';
@@ -20,6 +21,7 @@ import 'tabs/registration_tab.dart';
 import 'tabs/rounds_tab.dart';
 import 'tabs/standings_tab.dart';
 import 'tabs/summary_tab.dart';
+import '../../../app/widgets/app_tab_bar.dart';
 
 /// Detalle de un torneo.
 /// - En juego: pestañas Jugadores, Rondas y Clasificación.
@@ -106,24 +108,16 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
                           builder: (_) => JudgeFloorPage(tournamentId: t.id))),
                     ),
                 ],
-                bottom: PreferredSize(
-                  preferredSize: const Size.fromHeight(84),
-                  child: Column(
-                    children: [
-                      _Header(t: t),
-                      TabBar(
-                        labelColor: AppColors.neon,
-                        unselectedLabelColor: AppColors.textSecondary,
-                        indicatorColor: AppColors.neon,
-                        dividerColor: Colors.transparent,
-                        tabs: [Tab(text: 'Rondas'), Tab(text: 'Clasificación')],
-                      ),
-                    ],
-                  ),
-                ),
+                bottom: const AppTabBar(tabs: [
+                  AppTab(Icons.view_list_outlined, 'Rondas'),
+                  AppTab(Icons.leaderboard_outlined, 'Clasificación'),
+                ]),
               ),
               body: Column(
                 children: [
+                  // Estado, fecha y formato: debajo de las pestañas (la barra
+                  // de pestañas queda igual que en el resto de la app).
+                  _Header(t: t),
                   if (locked) ControlBanner(control: control),
                   // Inscrito y sin empezar: puede cambiar su mazo.
                   if (t.status == TournamentStatus.draft) MyEntryCard(tournament: t),
@@ -162,13 +156,15 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
                     icon: const Icon(Icons.tune),
                     onPressed: () => setState(() => _editing = true),
                   ),
+                if (canManage) _TournamentMenu(t: t),
               ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(36),
-                child: _Header(t: t),
-              ),
             ),
-            body: SummaryTab(tournament: t),
+            body: Column(
+              children: [
+                _Header(t: t),
+                Expanded(child: SummaryTab(tournament: t)),
+              ],
+            ),
           );
         }
 
@@ -186,6 +182,17 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
             appBar: AppBar(
               title: title,
               actions: [
+                // Árbitro de este torneo (también el organizador o el
+                // administrador elegidos como árbitro): vista de sala.
+                if (!finished &&
+                    t.status != TournamentStatus.draft &&
+                    (ref.watch(judgingProvider).value?.contains(t.id) ?? false))
+                  IconButton(
+                    tooltip: 'Vista de sala (árbitro)',
+                    icon: const Icon(Icons.gavel),
+                    onPressed: () => Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => JudgeFloorPage(tournamentId: t.id))),
+                  ),
                 // Listas del Top Cut mientras se juega.
                 if (canManage && !watching && t.status == TournamentStatus.topCut)
                   IconButton(
@@ -198,8 +205,8 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
                 // (también al consultarlo: solo muestra).
                 if ((canManage || watching) && !finished && t.status != TournamentStatus.draft)
                   IconButton(
-                    tooltip: 'Pantalla para proyectar',
-                    icon: const Icon(Icons.connected_tv),
+                    tooltip: 'Pantalla para proyectar (cruces y clasificación en grande)',
+                    icon: const Icon(Icons.dashboard_outlined),
                     onPressed: () => Navigator.of(context).push(MaterialPageRoute(
                         builder: (_) => ProjectionPage(tournamentId: t.id))),
                   ),
@@ -209,29 +216,19 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
                     icon: const Icon(Icons.check),
                     label: const Text('Listo'),
                   ),
+                // Eliminar: dentro del torneo y en un menú (antes estaba en
+                // la lista de Torneos, demasiado a mano).
+                if (canManage && !watching) _TournamentMenu(t: t),
               ],
-              bottom: PreferredSize(
-                preferredSize: const Size.fromHeight(84),
-                child: Column(
-                  children: [
-                    _Header(t: t),
-                    TabBar(
-                      labelColor: AppColors.neon,
-                      unselectedLabelColor: AppColors.textSecondary,
-                      indicatorColor: AppColors.neon,
-                      dividerColor: Colors.transparent,
-                      tabs: [
-                        Tab(text: 'Jugadores'),
-                        Tab(text: 'Rondas'),
-                        Tab(text: 'Clasificación'),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+              bottom: const AppTabBar(tabs: [
+                AppTab(Icons.groups_outlined, 'Jugadores'),
+                AppTab(Icons.view_list_outlined, 'Rondas'),
+                AppTab(Icons.leaderboard_outlined, 'Clasificación'),
+              ]),
             ),
             body: Column(
               children: [
+                _Header(t: t),
                 if (watching) ControlBanner(control: control),
                 Expanded(
                   child: TabBarView(
@@ -254,6 +251,49 @@ class _TournamentDetailPageState extends ConsumerState<TournamentDetailPage> {
   }
 }
 
+/// Menú ⋮ del torneo: eliminarlo (con confirmación y Deshacer).
+class _TournamentMenu extends ConsumerWidget {
+  const _TournamentMenu({required this.t});
+
+  final Tournament t;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return PopupMenuButton<String>(
+      tooltip: 'Más opciones',
+      onSelected: (_) => runGuarded(context, () async {
+        final ok = await confirmDialog(
+          context,
+          title: 'Eliminar torneo',
+          message: '¿Eliminar "${t.name}"? Sus puntos se quitarán del ranking.',
+          confirm: 'Eliminar',
+          danger: true,
+        );
+        if (!ok || !context.mounted) return;
+        final dao = ref.read(tournamentsDaoProvider);
+        await dao.softDelete(t.id);
+        if (!context.mounted) return;
+        showMessage(
+          context,
+          '"${t.name}" eliminado',
+          actionLabel: 'Deshacer',
+          onAction: () => dao.restore(t.id),
+        );
+        Navigator.of(context).maybePop();
+      }),
+      itemBuilder: (_) => [
+        PopupMenuItem(
+          value: 'delete',
+          child: ListTile(
+            leading: Icon(Icons.delete_outline, color: AppColors.loss),
+            title: Text('Eliminar torneo', style: TextStyle(color: AppColors.loss)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _Header extends ConsumerWidget {
   const _Header({required this.t});
 
@@ -268,7 +308,7 @@ class _Header extends ConsumerWidget {
       t.topCutSize == 0 ? 'Sin Top' : 'Top ${t.topCutSize}',
     ];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
       child: Row(
         children: [
           Container(

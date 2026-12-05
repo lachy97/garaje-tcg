@@ -45,7 +45,7 @@ Estudio de noviembre de 2026. Se revisaron las apps de LP de Yu-Gi-Oh! más usad
 18. También funciona **fuera de un torneo** (duelo libre, desde Torneos o Ajustes), sin cuenta, sin internet y en la versión web.
 
 **Lo que descartamos (y por qué)**
-- **Sincronizar dos teléfonos en tiempo real** (Duel Connect, Duel Adviser): necesita internet estable y gastaría lecturas del servidor (el límite de D1). En Cuba no es fiable. Basta un teléfono en el centro de la mesa.
+- **Sincronizar dos teléfonos en tiempo real** (Duel Connect, Duel Adviser): necesita internet estable y gastaría lecturas del servidor (el límite de D1). Basta un teléfono en el centro de la mesa.
 - **Más de 2 jugadores**: Yu-Gi-Oh! es 1 contra 1.
 - **Skins del anime y sonidos con derechos**: problemas de licencia. Se usa el estilo neón de la app.
 - **Subir cada cambio de LP al servidor**: no aporta nada al torneo y gastaría escrituras. Solo viaja el resultado final, con el reporte de siempre.

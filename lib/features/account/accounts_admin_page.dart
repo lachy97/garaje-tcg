@@ -51,7 +51,7 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
           bool match(Account a) {
             if (q.isEmpty) return true;
             final p = a.playerId == null ? null : byId[a.playerId];
-            return [a.nickname, a.username, a.email, p?.nickname ?? '', p?.fullName ?? '']
+            return [a.nickname, a.alias ?? '', a.username, a.email, p?.nickname ?? '', p?.fullName ?? '']
                 .any((s) => matchesSearch(q, [s]));
           }
 
@@ -135,7 +135,7 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
             ListTile(
               leading: const Icon(Icons.link),
               title: Text(a.playerId == null ? 'Vincular ficha de jugador' : 'Cambiar ficha vinculada'),
-              subtitle: const Text('La ficha toma el apodo y el teléfono de la cuenta'),
+              subtitle: const Text('La ficha toma el nombre, el apodo y el teléfono de la cuenta'),
               onTap: () => Navigator.pop(ctx, 'link'),
             ),
             if (a.playerId != null)

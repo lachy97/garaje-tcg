@@ -92,7 +92,7 @@ class StartScreen extends StatelessWidget {
                   Text(
                     'Sin cuenta puedes ver el ranking, la tier list, los mazos y los torneos '
                     'terminados. Para inscribirte, jugar y recibir avisos necesitas una cuenta '
-                    '(crearla o iniciar sesión pide conexión, con VPN si hace falta).',
+                    '(crearla o iniciar sesión pide conexión).',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),

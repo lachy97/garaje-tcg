@@ -249,13 +249,19 @@ test('árbitro: uno por torneo, se elige antes de empezar y no juega', async () 
   // Solo cuentas con rol árbitro.
   let r = await call('POST', '/v1/tournaments/t1/judges', { accountId: leo.account.id }, org.token);
   assert.equal(r.status, 400);
-  assert.match(r.data.error, /rol de árbitro/);
+  assert.match(r.data.error, /no puede arbitrar/);
   await call('POST', `/v1/admin/accounts/${leo.account.id}/role`, { role: 'judge' }, org.token);
   const third = (await call('POST', '/v1/auth/register', { username: 'zoe', email: 'zoe@gmail.com', password: 'clave1234', nickname: 'Zoe' }));
   const zoe = (await call('POST', '/v1/auth/verify', { email: 'zoe@gmail.com', code: third.data.devCode })).data.session;
   await call('POST', `/v1/admin/accounts/${zoe.account.id}/role`, { role: 'judge' }, admin.token);
   const cands = (await call('GET', '/v1/staff/candidates', null, org.token)).data.accounts;
-  assert.deepEqual(cands.map((a) => a.username).sort(), ['leo', 'zoe']);
+  assert.deepEqual(cands.filter((a) => a.role === 'judge').map((a) => a.username).sort(), ['leo', 'zoe']);
+  // El organizador y el administrador también pueden arbitrar (1.23).
+  assert.ok(cands.some((a) => a.id === org.account.id));
+  assert.ok(cands.some((a) => a.id === admin.account.id));
+  r = await call('POST', '/v1/tournaments/t1/judges', { accountId: admin.account.id }, org.token);
+  assert.deepEqual(r.data.judges.map((j) => j.id), [admin.account.id]);
+  assert.deepEqual((await call('GET', '/v1/me/judging', null, admin.token)).data.tournaments, ['t1']);
 
   r = await call('POST', '/v1/tournaments/t1/judges', { accountId: leo.account.id }, org.token);
   assert.deepEqual(r.data.judges.map((j) => j.username), ['leo']);

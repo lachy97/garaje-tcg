@@ -47,6 +47,7 @@ class Account {
     required this.role,
     required this.createdAt,
     this.phone,
+    this.alias,
     this.playerId,
     this.verified = false,
     this.communityId = kDefaultCommunity,
@@ -59,7 +60,12 @@ class Account {
 
   /// Gmail, único y verificado.
   final String email;
+  /// Nombre (obligatorio): es lo que se muestra en toda la app. El campo
+  /// se llama `nickname` por compatibilidad con el servidor y la base.
   final String nickname;
+
+  /// Apodo (opcional).
+  final String? alias;
   final String? phone;
   final AppRole role;
 
@@ -75,6 +81,7 @@ class Account {
     bool clearPlayer = false,
     bool? verified,
     String? nickname,
+    String? alias,
     String? phone,
   }) =>
       Account(
@@ -82,6 +89,7 @@ class Account {
         username: username,
         email: email,
         nickname: nickname ?? this.nickname,
+        alias: alias ?? this.alias,
         phone: phone ?? this.phone,
         role: role ?? this.role,
         playerId: clearPlayer ? null : (playerId ?? this.playerId),
@@ -95,6 +103,7 @@ class Account {
         'username': username,
         'email': email,
         'nickname': nickname,
+        'alias': alias,
         'phone': phone,
         'role': role.name,
         'playerId': playerId,
@@ -108,6 +117,7 @@ class Account {
         username: j['username']! as String,
         email: j['email']! as String,
         nickname: (j['nickname'] as String?) ?? j['username']! as String,
+        alias: j['alias'] as String?,
         phone: j['phone'] as String?,
         role: AppRole.fromName(j['role'] as String?),
         playerId: j['playerId'] as String?,

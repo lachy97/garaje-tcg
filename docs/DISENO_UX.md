@@ -61,7 +61,7 @@ real (torneo en marcha, jugadores nuevos), **B** = fricción notable, **C** = pu
 | **Logo nuevo** (casa con puerta de garaje, "GARAGE", "— TCG —"), redibujado en vectores con trazos limpios a partir de las imágenes del club. | **Hecho**: `assets/logo/logo.png` (blanco sobre transparente, la app lo tiñe según el modo), icono de la app (casa blanca sobre negro, también icono adaptable) y pantalla de inicio (normal y Android 12, claro y oscuro) regenerados en `android/app/src/main/res`. El logo sustituye al título de texto en Torneos, bloqueo de licencia e imágenes compartidas. |
 | **Modo claro y modo oscuro**. | **Hecho**: Ajustes → Apariencia (Sistema / Claro / Oscuro; por defecto el del teléfono). Paleta clara propia (fondo `#F4F7F2`, verde `#2E7D1F`, texto `#13261A`), sombras suaves en vez de brillo neón. Las **imágenes que se comparten salen siempre en oscuro**. |
 | Deshacer tras eliminar jugador o torneo. | **Hecho**: aviso con "Deshacer" (6 s). Jugador: sin confirmación previa. Torneo: confirmación + Deshacer (restaura también sus resultados de temporada). |
-| Pantalla de bienvenida para jugadores y jueces. | **Hecho**: hoja de bienvenida la primera vez que entra cada cuenta (qué ver, vincular la ficha, VPN). |
+| Pantalla de bienvenida para jugadores y jueces. | **Hecho**: hoja de bienvenida la primera vez que entra cada cuenta (qué ver, vincular la ficha, sin conexión). |
 | Ficha del jugador con destacados. | **Hecho**: tarjeta con mazo más jugado, mejor mazo (≥3 partidas), rival más difícil y "le gana más a" (≥2 partidas). |
 
 ## 8. Tercera tanda (11/11)
@@ -82,7 +82,7 @@ Con esto quedan aplicadas todas las propuestas de la auditoría.
 | La sesión vencía a los 30 días aunque se usara la app a diario. | **Hecho**: se renueva sola al abrir la app con conexión. |
 | Había que escribir el usuario cada vez. | **Hecho**: se recuerda el último y el cursor va a la contraseña; teclado y botones "siguiente/listo" adecuados. |
 | "Atrás" en la pantalla principal cerraba la app de golpe. | **Hecho**: desde otra pestaña vuelve a Torneos; en Torneos pide pulsar dos veces. |
-| Mensaje de "sin conexión" sin pista de la VPN. | **Hecho**: lo menciona. |
+| Mensaje de "sin conexión" poco claro. | **Hecho**: dice qué revisar. |
 
 ## 10. Segunda auditoría con capturas (14/11) — propuestas
 

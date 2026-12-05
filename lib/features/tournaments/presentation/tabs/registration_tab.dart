@@ -23,8 +23,8 @@ import '../../../../core/utils/search.dart';
 
 /// Último mazo de cada jugador (para proponerlo al inscribirlo).
 final _lastDecksProvider = FutureProvider.autoDispose.family<Map<String, Deck>, String>(
-    (ref, tournamentId) =>
-        ref.read(tournamentsDaoProvider).lastDecks(excludeTournamentId: tournamentId));
+  (ref, tournamentId) => ref.read(tournamentsDaoProvider).lastDecks(excludeTournamentId: tournamentId),
+);
 
 /// Inscripción: jugadores + mazo + cover pagado. Antes de la ronda 1 se
 /// inscribe normal (con el último mazo de cada jugador, cambiable); durante el
@@ -48,8 +48,8 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
   String _query = '';
 
   /// Opciones del torneo (inscripción desde la app, check-in, jueces,
-  /// fecha y hora) desplegadas.
-  bool _options = false;
+  /// fecha y hora) desplegadas: al abrir, desplegadas.
+  bool _options = true;
 
   Tournament get tournament => widget.tournament;
 
@@ -58,9 +58,7 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
   bool get _open => tournament.status == TournamentStatus.draft;
 
   /// Inscripción tardía: durante el Swiss, si aún quedan rondas por generar.
-  bool get _lateOpen =>
-      tournament.status == TournamentStatus.swiss &&
-      tournament.currentRound < tournament.swissRounds;
+  bool get _lateOpen => tournament.status == TournamentStatus.swiss && tournament.currentRound < tournament.swissRounds;
 
   @override
   Widget build(BuildContext context) {
@@ -71,116 +69,145 @@ class _RegistrationTabState extends ConsumerState<RegistrationTab> {
         final q = _query.trim().toLowerCase();
         final shown = q.isEmpty
             ? list
-            : [for (final r in list) if (matchesSearch(q, [r.player.nickname, r.player.fullName])) r];
+            : [
+                for (final r in list)
+                  if (matchesSearch(q, [r.player.nickname, r.player.fullName])) r,
+              ];
         final noDeck = list.where((r) => r.deck == null).length;
         final unpaid = list.where((r) => !r.entry.dropped && !r.entry.paid).length;
-        // Todo en una sola lista que se desplaza (cabecera, tarjetas, buscador
-        // e inscritos): así queda sitio para ver a los jugadores.
-        return ListView(
-          padding: const EdgeInsets.only(bottom: 32),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        // Barra fija arriba: buscador, Inscribir y opciones del torneo. El
+        // resto (contadores, tarjetas e inscritos) se desplaza por debajo.
+        // Los tres del mismo alto (44).
+        const h = 44.0;
+        final compact = ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(Size(0, h)),
+          maximumSize: const WidgetStatePropertyAll(Size(double.infinity, h)),
+          padding: const WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 14)),
+        );
+        final bar = Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: h,
+                  child: TextField(
+                    expands: true,
+                    maxLines: null,
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      contentPadding: EdgeInsets.zero,
+                      prefixIcon: Icon(Icons.search),
+                      hintText: 'Buscar inscrito',
+                    ),
+                    onChanged: (v) => setState(() => _query = v),
+                  ),
+                ),
+              ),
+              if (!_readOnly && _open) ...[
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  style: compact,
+                  onPressed: () => _openRegisterSheet(context, list),
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Inscribir'),
+                ),
+              ] else if (!_readOnly && _lateOpen) ...[
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  style: compact,
+                  onPressed: () => _openRegisterSheet(context, list, late: true),
+                  icon: const Icon(Icons.person_add_alt_1),
+                  label: const Text('Tarde'),
+                ),
+              ],
+              if (!_readOnly) ...[
+                const SizedBox(width: 6),
+                SizedBox.square(
+                  dimension: h,
+                  child: IconButton.outlined(
+                    padding: EdgeInsets.zero,
+                    tooltip: _options ? 'Ocultar opciones' : 'Opciones del torneo',
+                    onPressed: () => setState(() => _options = !_options),
+                    icon: Icon(_options ? Icons.expand_less : Icons.tune),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+        return Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
-              child: Row(
+            bar,
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.only(bottom: 32),
+                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 children: [
-                  Expanded(
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${list.length} inscritos',
-                            style: Theme.of(context).textTheme.titleMedium),
+                        Text('${list.length} inscritos', style: Theme.of(context).textTheme.titleMedium),
                         if (noDeck > 0)
-                          Text('$noDeck sin mazo asignado',
-                              style: TextStyle(color: AppColors.draw, fontSize: 12)),
+                          Text('$noDeck sin mazo asignado', style: TextStyle(color: AppColors.draw, fontSize: 12)),
                         if (unpaid > 0)
-                          Text('$unpaid sin pagar el cover',
-                              style: TextStyle(color: AppColors.draw, fontSize: 12)),
+                          Text('$unpaid sin pagar el cover', style: TextStyle(color: AppColors.draw, fontSize: 12)),
                       ],
                     ),
                   ),
-                  if (_readOnly)
-                    const SizedBox.shrink()
-                  else if (_open)
-                    FilledButton.icon(
-                      onPressed: () => _openRegisterSheet(context, list),
-                      icon: const Icon(Icons.person_add_alt_1),
-                      label: const Text('Inscribir'),
+                  // Solicitudes pendientes: siempre a la vista (hay que atenderlas).
+                  _PendingRequestsBanner(tournament: tournament, readOnly: _readOnly),
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 200),
+                    alignment: Alignment.topCenter,
+                    child: !_options || _readOnly
+                        ? const SizedBox(width: double.infinity)
+                        : Column(
+                            children: [
+                              if (_open) _StartCard(tournament: tournament),
+                              // Inscripción desde la app (solo en inscripción y con servidor).
+                              OnlineRegistrationCard(tournament: tournament),
+                              // Check-in el día del torneo y jueces del torneo.
+                              CheckInCard(tournament: tournament, registered: list),
+                              JudgesCard(tournament: tournament),
+                            ],
+                          ),
+                  ),
+                  PenaltiesSection(
+                    tournament: tournament,
+                    names: {for (final r in list) r.player.id: r.player.nickname},
+                    readOnly: _readOnly,
+                  ),
+                  if (list.isEmpty)
+                    SizedBox(
+                      height: 260,
+                      child: EmptyState(
+                        icon: Icons.how_to_reg_outlined,
+                        title: 'Nadie inscrito todavía',
+                        subtitle: _readOnly ? null : 'Pulsa "Inscribir" y elige a los jugadores.',
+                      ),
                     )
-                  else if (_lateOpen)
-                    OutlinedButton.icon(
-                      onPressed: () => _openRegisterSheet(context, list, late: true),
-                      icon: const Icon(Icons.person_add_alt_1),
-                      label: const Text('Inscribir tarde'),
-                    ),
-                  const SizedBox(width: 6),
-                  // Opciones del torneo, plegadas para que se vea la lista.
-                  if (!_readOnly)
-                    IconButton.outlined(
-                      tooltip: _options ? 'Ocultar opciones' : 'Opciones del torneo',
-                      onPressed: () => setState(() => _options = !_options),
-                      icon: Icon(_options ? Icons.expand_less : Icons.tune),
-                    ),
+                  else if (shown.isEmpty)
+                    const SizedBox(
+                      height: 200,
+                      child: EmptyState(icon: Icons.search_off, title: 'Nadie coincide'),
+                    )
+                  else
+                    for (final r in shown)
+                      _RegisteredTile(key: ValueKey(r.player.id), tournament: tournament, item: r, readOnly: _readOnly),
                 ],
               ),
             ),
-            // Solicitudes pendientes: siempre a la vista (hay que atenderlas).
-            _PendingRequestsBanner(tournament: tournament, readOnly: _readOnly),
-            AnimatedSize(
-              duration: const Duration(milliseconds: 200),
-              alignment: Alignment.topCenter,
-              child: !_options || _readOnly
-                  ? const SizedBox(width: double.infinity)
-                  : Column(
-                      children: [
-                        if (_open) _StartCard(tournament: tournament),
-                        // Inscripción desde la app (solo en inscripción y con servidor).
-                        OnlineRegistrationCard(tournament: tournament),
-                        // Check-in el día del torneo y jueces del torneo.
-                        CheckInCard(tournament: tournament, registered: list),
-                        JudgesCard(tournament: tournament),
-                      ],
-                    ),
-            ),
-            PenaltiesSection(
-              tournament: tournament,
-              names: {for (final r in list) r.player.id: r.player.nickname},
-              readOnly: _readOnly,
-            ),
-            if (list.length > 8)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                child: TextField(
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    prefixIcon: Icon(Icons.search),
-                    hintText: 'Buscar inscrito',
-                  ),
-                  onChanged: (v) => setState(() => _query = v),
-                ),
-              ),
-            if (list.isEmpty)
-              SizedBox(
-                height: 260,
-                child: EmptyState(
-                  icon: Icons.how_to_reg_outlined,
-                  title: 'Nadie inscrito todavía',
-                  subtitle: _readOnly ? null : 'Pulsa "Inscribir" y elige a los jugadores.',
-                ),
-              )
-            else if (shown.isEmpty)
-              const SizedBox(height: 200, child: EmptyState(icon: Icons.search_off, title: 'Nadie coincide'))
-            else
-              for (final r in shown)
-                _RegisteredTile(key: ValueKey(r.player.id), tournament: tournament, item: r, readOnly: _readOnly),
           ],
         );
       },
     );
   }
 
-  void _openRegisterSheet(BuildContext context, List<RegisteredPlayer> current,
-      {bool late = false}) {
+  void _openRegisterSheet(BuildContext context, List<RegisteredPlayer> current, {bool late = false}) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -266,23 +293,26 @@ class _PendingRequestsBanner extends ConsumerWidget {
     return NeonCard(
       glow: true,
       padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
-      onTap: readOnly ? null : () => showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (_) => FractionallySizedBox(heightFactor: 0.85, child: RequestsSheet(tournament: t)),
-      ),
+      onTap: readOnly
+          ? null
+          : () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              showDragHandle: true,
+              builder: (_) => FractionallySizedBox(heightFactor: 0.85, child: RequestsSheet(tournament: t)),
+            ),
       child: Row(
         children: [
           Icon(Icons.how_to_reg, color: AppColors.neon),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-                [
-                  pending == 1 ? '1 solicitud por revisar' : '$pending solicitudes por revisar',
-                  if (readOnly) ' (las atiende quien lleva el torneo)',
-                ].join(),
-                style: const TextStyle(fontWeight: FontWeight.w800)),
+              [
+                pending == 1 ? '1 solicitud por revisar' : '$pending solicitudes por revisar',
+                if (readOnly) ' (las atiende quien lleva el torneo)',
+              ].join(),
+              style: const TextStyle(fontWeight: FontWeight.w800),
+            ),
           ),
           if (!readOnly) const Icon(Icons.chevron_right),
         ],
@@ -316,8 +346,7 @@ class _RegisteredTile extends ConsumerWidget {
           if (item.deck != null)
             Opacity(
               opacity: dropped ? 0.4 : 1,
-              child: DeckImage(
-                  path: item.deck!.imagePath, name: item.deck!.name, width: 40),
+              child: DeckImage(path: item.deck!.imagePath, name: item.deck!.name, width: 40),
             )
           else
             CircleAvatar(
@@ -333,23 +362,21 @@ class _RegisteredTile extends ConsumerWidget {
                 Text(
                   item.player.nickname,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                        color: dropped ? AppColors.textDisabled : null,
-                        decoration: dropped ? TextDecoration.lineThrough : null,
-                      ),
+                    color: dropped ? AppColors.textDisabled : null,
+                    decoration: dropped ? TextDecoration.lineThrough : null,
+                  ),
                 ),
                 Text(
                   dropped
                       ? 'Retirado tras la ronda ${item.entry.dropRound ?? '-'}'
                       : item.deck?.name ?? 'Sin mazo · toca para asignar',
-                  style: TextStyle(
-                    color: item.deck == null && !dropped
-                        ? AppColors.draw
-                        : AppColors.textSecondary,
-                  ),
+                  style: TextStyle(color: item.deck == null && !dropped ? AppColors.draw : AppColors.textSecondary),
                 ),
                 if (late > 0)
-                  Text('Inscripción tardía · entró en la ronda ${late + 1}',
-                      style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                  Text(
+                    'Inscripción tardía · entró en la ronda ${late + 1}',
+                    style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                  ),
               ],
             ),
           ),
@@ -373,42 +400,42 @@ class _RegisteredTile extends ConsumerWidget {
           // (al consultar un torneo que lleva otro teléfono, no hay).
           if (!readOnly)
             PopupMenuButton<String>(
-            tooltip: 'Más',
-            icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
-            onSelected: (v) => switch (v) {
-              'deck' => _pickDeck(context, ref),
-              'remove' => _remove(context, ref),
-              'drop' => _drop(context, ref),
-              _ => addPenaltyDialog(context, ref, tournament: tournament, player: item.player),
-            },
-            itemBuilder: (_) => [
-              const PopupMenuItem(
-                value: 'deck',
-                child: ListTile(leading: Icon(Icons.style_outlined), title: Text('Cambiar mazo')),
-              ),
-              if (!draft)
+              tooltip: 'Más',
+              icon: Icon(Icons.more_vert, color: AppColors.textSecondary),
+              onSelected: (v) => switch (v) {
+                'deck' => _pickDeck(context, ref),
+                'remove' => _remove(context, ref),
+                'drop' => _drop(context, ref),
+                _ => addPenaltyDialog(context, ref, tournament: tournament, player: item.player),
+              },
+              itemBuilder: (_) => [
                 const PopupMenuItem(
-                  value: 'penalty',
-                  child: ListTile(leading: Icon(Icons.gavel), title: Text('Penalización')),
+                  value: 'deck',
+                  child: ListTile(leading: Icon(Icons.style_outlined), title: Text('Cambiar mazo')),
                 ),
-              if (running && !dropped)
-                PopupMenuItem(
-                  value: 'drop',
-                  child: ListTile(
-                    leading: Icon(Icons.logout, color: AppColors.loss),
-                    title: Text('Retirar (drop)', style: TextStyle(color: AppColors.loss)),
+                if (!draft)
+                  const PopupMenuItem(
+                    value: 'penalty',
+                    child: ListTile(leading: Icon(Icons.gavel), title: Text('Penalización')),
                   ),
-                ),
-              if (draft)
-                PopupMenuItem(
-                  value: 'remove',
-                  child: ListTile(
-                    leading: Icon(Icons.person_remove_outlined, color: AppColors.loss),
-                    title: Text('Quitar del torneo', style: TextStyle(color: AppColors.loss)),
+                if (running && !dropped)
+                  PopupMenuItem(
+                    value: 'drop',
+                    child: ListTile(
+                      leading: Icon(Icons.logout, color: AppColors.loss),
+                      title: Text('Retirar (drop)', style: TextStyle(color: AppColors.loss)),
+                    ),
                   ),
-                ),
-            ],
-          ),
+                if (draft)
+                  PopupMenuItem(
+                    value: 'remove',
+                    child: ListTile(
+                      leading: Icon(Icons.person_remove_outlined, color: AppColors.loss),
+                      title: Text('Quitar del torneo', style: TextStyle(color: AppColors.loss)),
+                    ),
+                  ),
+              ],
+            ),
         ],
       ),
     );
@@ -418,40 +445,37 @@ class _RegisteredTile extends ConsumerWidget {
     final ok = await confirmDialog(
       context,
       title: 'Quitar inscripción',
-      message: '¿Quitar a ${item.player.nickname} de este torneo? '
+      message:
+          '¿Quitar a ${item.player.nickname} de este torneo? '
           'El jugador no se borra de la app.',
       confirm: 'Quitar',
       danger: true,
     );
     if (ok && context.mounted) {
-      await runGuarded(context,
-          () => ref.read(tournamentsDaoProvider).unregisterPlayer(tournament.id, item.player.id));
+      await runGuarded(context, () => ref.read(tournamentsDaoProvider).unregisterPlayer(tournament.id, item.player.id));
     }
   }
 
   Future<void> _drop(BuildContext context, WidgetRef ref) => runGuarded(context, () async {
-        final ok = await confirmDialog(
-          context,
-          title: 'Retirar jugador',
-          message: '${item.player.nickname} no será emparejado en las '
-              'próximas rondas. Sus resultados se mantienen.',
-          confirm: 'Retirar',
-          danger: true,
-        );
-        if (!ok) throw const ActionCancelled();
-        await ref
-            .read(tournamentsDaoProvider)
-            .dropPlayer(tournament.id, item.player.id, tournament.currentRound);
-      });
+    final ok = await confirmDialog(
+      context,
+      title: 'Retirar jugador',
+      message:
+          '${item.player.nickname} no será emparejado en las '
+          'próximas rondas. Sus resultados se mantienen.',
+      confirm: 'Retirar',
+      danger: true,
+    );
+    if (!ok) throw const ActionCancelled();
+    await ref.read(tournamentsDaoProvider).dropPlayer(tournament.id, item.player.id, tournament.currentRound);
+  });
 
   Future<void> _pickDeck(BuildContext context, WidgetRef ref) async {
     final name = await showDeckPicker(context, current: item.deck?.name);
     if (name == null || name.isEmpty || !context.mounted) return;
     await runGuarded(
       context,
-      () => ref
-          .read(tournamentsDaoProvider)
-          .setPlayerDeck(tournament.id, item.player.id, name),
+      () => ref.read(tournamentsDaoProvider).setPlayerDeck(tournament.id, item.player.id, name),
     );
   }
 }
@@ -498,10 +522,7 @@ class _PaidCheck extends StatelessWidget {
                   visualDensity: VisualDensity.compact,
                 ),
               ),
-              Text(label,
-                  style: TextStyle(
-                      fontSize: 11,
-                      color: paid ? AppColors.neon : AppColors.textSecondary)),
+              Text(label, style: TextStyle(fontSize: 11, color: paid ? AppColors.neon : AppColors.textSecondary)),
             ],
           ),
         ),
@@ -540,7 +561,8 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
       final ok = await confirmDialog(
         context,
         title: 'Inscripción tardía',
-        message: 'Entran en la ronda ${missed + 1}. Las $missed ronda(s) ya '
+        message:
+            'Entran en la ronda ${missed + 1}. Las $missed ronda(s) ya '
             'generadas cuentan como derrota 0-2 sin rival (0 puntos).',
         confirm: 'Inscribir',
       );
@@ -555,9 +577,7 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
     };
     final ok = await runGuarded(context, () async {
       if (widget.late) {
-        await ref
-            .read(tournamentServiceProvider)
-            .registerLate(t.id, ids, deckNames: deckNames);
+        await ref.read(tournamentServiceProvider).registerLate(t.id, ids, deckNames: deckNames);
       } else {
         final dao = ref.read(tournamentsDaoProvider);
         for (final id in ids) {
@@ -573,8 +593,7 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
     }
   }
 
-  String? _deckFor(String playerId, Map<String, Deck> last) =>
-      _deckOverride[playerId] ?? last[playerId]?.name;
+  String? _deckFor(String playerId, Map<String, Deck> last) => _deckOverride[playerId] ?? last[playerId]?.name;
 
   Future<void> _changeDeck(String playerId, String? current) async {
     final name = await showDeckPicker(context, current: current);
@@ -593,8 +612,7 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
   @override
   Widget build(BuildContext context) {
     final players = ref.watch(playersProvider(_query));
-    final last = ref.watch(_lastDecksProvider(widget.tournament.id)).value ??
-        const <String, Deck>{};
+    final last = ref.watch(_lastDecksProvider(widget.tournament.id)).value ?? const <String, Deck>{};
     // Los jueces del torneo no pueden jugarlo.
     final judges = {
       for (final j in ref.watch(tournamentJudgesProvider(widget.tournament.id)).value ?? const <StaffAccount>[])
@@ -611,8 +629,10 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
               child: Row(
                 children: [
                   Expanded(
-                    child: Text(widget.late ? 'Inscripción tardía' : 'Inscribir jugadores',
-                        style: Theme.of(context).textTheme.titleLarge),
+                    child: Text(
+                      widget.late ? 'Inscripción tardía' : 'Inscribir jugadores',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
                   ),
                   TextButton.icon(
                     onPressed: _newPlayer,
@@ -625,10 +645,7 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
               child: TextField(
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
-                  hintText: 'Buscar',
-                ),
+                decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'Buscar'),
                 onChanged: (v) => setState(() => _query = v.trim()),
               ),
             ),
@@ -636,9 +653,7 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
               child: AsyncView(
                 value: players,
                 builder: (all) {
-                  final list = all
-                      .where((p) => !widget.alreadyIn.contains(p.id) && !judges.contains(p.id))
-                      .toList();
+                  final list = all.where((p) => !widget.alreadyIn.contains(p.id) && !judges.contains(p.id)).toList();
                   if (list.isEmpty) {
                     return const EmptyState(
                       icon: Icons.people_outline,
@@ -664,16 +679,18 @@ class _RegisterSheetState extends ConsumerState<_RegisterSheet> {
                             deck == null
                                 ? 'Sin mazo anterior'
                                 : chosen
-                                    ? 'Mazo: $deck'
-                                    : 'Último mazo: $deck',
+                                ? 'Mazo: $deck'
+                                : 'Último mazo: $deck',
                           ].join('\n'),
                           style: TextStyle(color: AppColors.textSecondary),
                         ),
                         isThreeLine: p.fullName != null,
                         secondary: IconButton(
                           tooltip: deck == null ? 'Elegir mazo' : 'Cambiar mazo',
-                          icon: Icon(Icons.style_outlined,
-                              color: deck == null ? AppColors.textSecondary : AppColors.neon),
+                          icon: Icon(
+                            Icons.style_outlined,
+                            color: deck == null ? AppColors.textSecondary : AppColors.neon,
+                          ),
                           onPressed: () => _changeDeck(p.id, deck),
                         ),
                         onChanged: (v) => setState(() {

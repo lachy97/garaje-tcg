@@ -85,17 +85,20 @@ class SeasonPicker extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Mismo ancho que la flecha: el texto queda centrado de verdad.
+              const SizedBox(width: 28),
               Flexible(
                 child: Text(
                   label,
                   textAlign: TextAlign.center,
+                  // Blanco en modo oscuro (con cualquier tema); en claro, el texto.
                   style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        shadows: AppColors.textGlow(blur: 8),
+                        color: AppColors.isDark ? Colors.white : AppColors.textPrimary,
                       ),
                 ),
               ),
               const SizedBox(width: 4),
-              Icon(Icons.arrow_drop_down, color: AppColors.neon),
+              Icon(Icons.arrow_drop_down, color: AppColors.isDark ? Colors.white : AppColors.textPrimary),
             ],
           ),
         ),

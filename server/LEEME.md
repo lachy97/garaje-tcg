@@ -11,9 +11,7 @@ Cloudflare: 100.000 peticiones al día y una base de datos SQLite (D1) de 5 GB.
 - `migrations/0001_init.sql` · tablas
 - `test/` · pruebas (`npm test`, sin internet ni Cloudflare)
 
-> **Si algo no abre desde Cuba** (la web de Cloudflare, nodejs.org, Brevo o
-> la dirección del servidor), usa la **VPN**. La cuenta y la publicación se
-> hacen una sola vez.
+> La cuenta y la publicación se hacen una sola vez.
 
 ---
 
@@ -85,16 +83,15 @@ correo será **Administrador**; todas las demás empiezan como **Jugador**.
 Si alguna vez wrangler pregunta si quieres crear un Worker nuevo con ese
 nombre, es que aún no publicaste: haz primero el paso 5.
 
-## 7 · Fase 0: probar desde Cuba
+## 7 · Probar la conexión
 
-1. En el teléfono, **con datos de Etecsa y sin VPN**, abre en el navegador:
+1. En el teléfono, abre en el navegador:
    `https://garage-tcg-api.<tu-subdominio>.workers.dev/v1/health`
    Debe salir algo como `{"ok":true,"service":"garage-tcg",...}`.
 2. En la app: **Ajustes → Servidor → Probar conexión con un servidor** y pega
    la dirección. Dice cuántos milisegundos tarda.
-3. Si **no** responde sin VPN, prueba con la VPN. Si con VPN sí funciona, se
-   sigue adelante: los teléfonos usarán la VPN para conectarse (los torneos
-   siguen funcionando sin conexión como siempre).
+3. Sin conexión los torneos siguen funcionando como siempre; los cambios se
+   suben cuando vuelve.
 
 ## 8 · Conectar la app con el servidor
 
@@ -119,7 +116,7 @@ ni proveedores, hasta ~500 correos al día. Si un correo no sale, la cuenta
 se crea igual y el administrador la confirma a mano en **Cuentas y roles**
 (y puede darle un código de contraseña para mandarlo por WhatsApp).
 
-1. Crea el Gmail del club (por ejemplo `garagetcg.cuba@gmail.com`).
+1. Crea el Gmail del club (por ejemplo `garagetcg.club@gmail.com`).
 2. Activa la **Verificación en 2 pasos** en ese Gmail:
    **myaccount.google.com → Seguridad → Verificación en 2 pasos**.
 3. Crea la contraseña de aplicación en
@@ -179,7 +176,7 @@ ficha. De los demás jugadores solo llega el apodo.
 
 ## 12 · Inscripción desde la app
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm run db:inscripcion
@@ -194,7 +191,7 @@ aceptados al sincronizar.
 
 ## 13 · Resultados, juez y drop desde el móvil
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm run db:mesa
@@ -203,7 +200,7 @@ npm run deploy
 
 ## 14 · Check-in y jueces por torneo
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm run db:jueces
@@ -289,7 +286,7 @@ intentos por código, 3 códigos por hora, 10 inicios fallidos cada 15 minutos.
 
 ## 16 · Seguir un torneo desde otro teléfono
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm run db:control
@@ -303,7 +300,7 @@ en otro teléfono (o el administrador en el suyo), abre el torneo y toca
 
 ## 17 · Copia de seguridad antes de cada torneo
 
-**Antes de empezar cada torneo**, en el PC (con VPN), dentro de `server`:
+**Antes de empezar cada torneo**, en el PC, dentro de `server`:
 
 ```powershell
 npm run backup
@@ -331,8 +328,8 @@ el de pago). `npm run backup:info` muestra la marca actual.
 npx wrangler d1 time-travel restore garage-tcg --bookmark=MARCA_DEL_ARCHIVO
 ```
 
-o a una hora concreta: primero se pide la marca de esa hora (hora de Cuba:
-`-05:00` en invierno, `-04:00` en verano) y luego se restaura con ella
+o a una hora concreta: primero se pide la marca de esa hora (con la zona horaria
+local, por ejemplo `-05:00`) y luego se restaura con ella
 
 ```powershell
 npx wrangler d1 time-travel info garage-tcg --timestamp="2026-11-14T15:00:00-05:00"
@@ -364,7 +361,7 @@ Luego, en `wrangler.toml`, cambia `database_name` por `garage-tcg-2` y
 
 ## 18 · Una petición por sincronización (versión 1.10.0)
 
-Sin migraciones. En el PC (con VPN):
+Sin migraciones. En el PC:
 
 ```powershell
 npm run deploy
@@ -376,7 +373,7 @@ panel de Cloudflare → Workers & Pages → `garage-tcg-api` → Metrics
 
 ## 19 · Visitantes, hora de inicio y juez que no juega (versión 1.11.0)
 
-Sin migraciones. En el PC (con VPN):
+Sin migraciones. En el PC:
 
 ```powershell
 npm run deploy
@@ -391,7 +388,7 @@ pueden añadirla a la pantalla de inicio. Con ella se puede ver, jugar
 (reportar, juez, inscribirse) y arbitrar; los torneos se siguen llevando
 desde la app de Android.
 
-**1. Servidor** (permite llamadas desde la web, CORS). En `server`, con VPN:
+**1. Servidor** (permite llamadas desde la web, CORS). En `server`:
 
 ```powershell
 npm run deploy
@@ -435,7 +432,7 @@ Limitaciones de la web:
 
 ## 21 · Seguridad (versión 1.13.0)
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm.cmd run db:seguridad
@@ -451,7 +448,7 @@ El 15/11 el servidor dejó de responder porque se agotaron las **5 millones
 de filas leídas al día** del plan gratis de D1. El límite se reinicia a las
 00:00 UTC. Esta versión lee muchas menos filas en cada sincronización.
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm.cmd run db:lecturas
@@ -471,7 +468,7 @@ También se ve en el panel de Cloudflare: D1 → garage-tcg → Metrics.
 
 ## 23 · Fichas, mazos y resultados (versión 1.15.0)
 
-Sin migración nueva. En el PC (con VPN):
+Sin migración nueva. En el PC:
 
 ```powershell
 npm.cmd run deploy
@@ -487,7 +484,7 @@ Sin migración nueva. `npm.cmd run deploy` y `/v1/health` debe decir
 
 ## 25 · Actualización obligatoria (versión 1.17.0)
 
-Una vez, en el PC (con VPN):
+Una vez, en el PC:
 
 ```powershell
 npm.cmd run db:ajustes
@@ -508,3 +505,32 @@ npm.cmd run deploy
 
 `/v1/health` debe decir `1.18.0`. La migración corrige las fichas editadas
 y las listas subidas desde el servidor 1.15–1.17 (fechas como número).
+
+## 27 · Nombre obligatorio y apodo opcional (versión 1.22.0)
+
+Antes de publicar, haz una copia (`npm.cmd run backup`). Después, **en este
+orden** (la migración añade la columna que usa el servidor nuevo):
+
+```powershell
+npm.cmd run backup
+npm.cmd run db:nombre
+npm.cmd run deploy
+```
+
+`/v1/health` debe decir `1.22.0`. La migración se ejecuta **una sola vez**:
+
+- Fichas con nombre completo: ese nombre pasa a ser el nombre (lo que se ve
+  en toda la app) y el apodo de antes queda como apodo.
+- Fichas vinculadas cuya cuenta usaba otro apodo: el de la cuenta pasa a ser
+  el apodo de la ficha.
+- Cuentas vinculadas: toman el nombre y el apodo de su ficha.
+
+Las filas cambiadas reciben un número de cambio nuevo: los teléfonos las
+bajan solas. El apodo ya es público; el teléfono, el Konami ID y las notas
+siguen privados. Novedades: `POST /v1/me/profile` (editar el nombre propio)
+y `GET /v1/admin/pending-accounts` (cuentas por confirmar, para los avisos).
+
+## 28 · Organizador y administrador como árbitro (versión 1.23.0)
+
+Sin migración: `npm.cmd run deploy` y `/v1/health` debe decir `1.23.0`.
+Si se publica junto con la 1.22, primero `npm.cmd run db:nombre` (§27).

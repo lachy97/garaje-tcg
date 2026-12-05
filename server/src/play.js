@@ -431,12 +431,15 @@ export class PlayService {
 
   // ───────────────────── Jueces del torneo ─────────────────────
 
-  /** Cuentas que pueden arbitrar un torneo (rol árbitro). */
+  /** Cuentas que pueden arbitrar un torneo: rol árbitro, el organizador y el administrador. */
   async candidates(token) {
     const me = await this.auth.authenticate(token);
     if (me.role !== 'admin' && me.role !== 'organizer') throw new ApiError(403, 'Solo organizadores.');
     const q = await this.db
-      .prepare("SELECT id, username, nickname, role, player_id AS playerId FROM accounts WHERE community_id = ? AND role = 'judge' ORDER BY nickname")
+      .prepare(
+        `SELECT id, username, nickname, role, player_id AS playerId FROM accounts
+          WHERE (community_id = ? AND role IN ('judge', 'organizer')) OR role = 'admin' ORDER BY nickname`,
+      )
       .bind(me.community_id)
       .all();
     return { accounts: q.results ?? [] };
@@ -463,11 +466,12 @@ export class PlayService {
     const t = await this.row(me.community_id, 'tournaments', tournamentId);
     if (t.status !== 'draft') throw bad('El árbitro se elige antes de empezar el torneo.');
     const a = await this.db
-      .prepare('SELECT id, role FROM accounts WHERE id = ? AND community_id = ?')
+      .prepare("SELECT id, role FROM accounts WHERE id = ? AND (community_id = ? OR role = 'admin')")
       .bind(body?.accountId ?? '', me.community_id)
       .first();
     if (!a) throw new ApiError(404, 'Esa cuenta no existe.');
-    if (a.role !== 'judge') throw bad('Esa cuenta no tiene rol de árbitro.');
+    // Árbitros, el organizador y el administrador (1.23).
+    if (!['judge', 'organizer', 'admin'].includes(a.role)) throw bad('Esa cuenta no puede arbitrar.');
     // Un juez no puede jugar el torneo que arbitra.
     const acc = await this.db.prepare('SELECT player_id FROM accounts WHERE id = ?').bind(a.id).first();
     if (acc?.player_id) {

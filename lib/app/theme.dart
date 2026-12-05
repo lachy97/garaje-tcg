@@ -286,6 +286,9 @@ class AppTheme {
       appBarTheme: AppBarTheme(
         backgroundColor: p.background,
         foregroundColor: p.neon,
+        // Iconos de la barra (atrás, acciones): neutros en todos los temas.
+        iconTheme: IconThemeData(color: p.textSecondary),
+        actionsIconTheme: IconThemeData(color: p.textSecondary),
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
@@ -346,6 +349,11 @@ class AppTheme {
           minimumSize: const Size(64, 48),
           shape: rounded,
         ),
+      ),
+      // Botones de icono (calculadora, perfil, ajustes…): todos neutros, no
+      // del color del tema; los que llevan un color propio lo mantienen.
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(foregroundColor: p.textSecondary),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(foregroundColor: p.neon),

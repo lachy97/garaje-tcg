@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -9,12 +10,28 @@ import '../../../core/utils/app_paths.dart';
 /// Las imágenes de mazo son cuadradas y se muestran en círculo.
 const kDeckImageAspect = 1.0;
 
+/// Fotos propias ya decodificadas (la misma imagen no se vuelve a cargar en
+/// cada pantalla).
+final _photos = <String, MemoryImage>{};
+
 /// ImageProvider de un mazo, o null si no tiene imagen (o el archivo ya no existe).
 ImageProvider? deckImageProvider(String? path) {
   if (path == null || path.isEmpty) return null;
   if (path.startsWith('assets/')) return AssetImage(path);
-  // Versión web: solo las imágenes del catálogo (las fotos propias están en
-  // el teléfono del organizador).
+  // Foto propia guardada en la base (llega a todos los teléfonos y a la web).
+  if (path.startsWith('data:image/')) {
+    final cached = _photos[path];
+    if (cached != null) return cached;
+    try {
+      final img = MemoryImage(base64Decode(path.substring(path.indexOf(',') + 1)));
+      if (_photos.length > 200) _photos.clear();
+      return _photos[path] = img;
+    } catch (_) {
+      return null;
+    }
+  }
+  // Foto antigua guardada como archivo: solo existe en el teléfono que la
+  // puso (en la web, nunca). Ese teléfono la pasa a la base al sincronizar.
   if (kIsWeb) return null;
   final real = AppPaths.resolve(path);
   if (real == null) return null;

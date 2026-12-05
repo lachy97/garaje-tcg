@@ -132,7 +132,7 @@ class _FirstRoundPairingPageState extends ConsumerState<FirstRoundPairingPage> {
             children: [
               Text(pairs.isEmpty
                   ? 'Cada línea debe ser como "Mesa 1: Ana vs Luis" o "BYE: Pedro", '
-                      'con los apodos de los inscritos.'
+                      'con los nombres (o apodos) de los inscritos.'
                   : left == 0
                       ? 'Están todos los inscritos. Revisa los cruces y genera la ronda.'
                       : '$left inscrito(s) sin cruce en el texto: se emparejan al azar '
@@ -495,7 +495,7 @@ class _ImportDialogState extends State<_ImportDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Una mesa por línea, con los apodos de los inscritos:\n'
+              'Una mesa por línea, con los nombres (o apodos) de los inscritos:\n'
               'Mesa 1: Ana vs Luis\nMesa 2: José vs Mariela\nBYE: Pedro\n\n'
               'Sirve el texto de "Compartir ronda → Texto" (el título y los '
               'marcadores se ignoran).',

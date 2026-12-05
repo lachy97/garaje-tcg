@@ -11,7 +11,7 @@ import '../../core/auth/http_auth_api.dart';
 import '../../core/auth/server_config.dart';
 
 /// Ajustes → Servidor: a qué servidor de cuentas está conectada la app y
-/// prueba de conexión (fase 0: ¿responde desde Cuba con o sin VPN?).
+/// prueba de conexión.
 class ServerSection extends ConsumerStatefulWidget {
   const ServerSection({super.key});
 

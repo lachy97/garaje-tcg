@@ -1,11 +1,8 @@
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
 
-import '../../../core/utils/app_paths.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/db/app_database.dart';
@@ -15,6 +12,7 @@ import '../domain/deck_catalog.dart';
 import 'deck_image.dart';
 import 'decks_page.dart' show decksProvider;
 import '../../../core/utils/search.dart';
+import '../../../core/utils/deck_photo.dart';
 
 /// Categoría de un mazo de la BD (los que no están en el catálogo: "Añadidos").
 DeckCategory deckCategoryOf(Deck d) =>
@@ -179,18 +177,12 @@ class _DeckPickerState extends ConsumerState<_DeckPicker> {
 Future<XFile?> pickDeckPhoto() =>
     ImagePicker().pickImage(source: ImageSource.gallery, maxWidth: 500, imageQuality: 85);
 
-/// Copia la foto a la carpeta de la app y la asigna al mazo.
+/// Reduce la foto y la guarda en la base (así llega a todos los teléfonos y
+/// a la web con la sincronización, no solo a este).
 Future<void> saveDeckPhoto(DecksDao dao, String deckId, XFile photo) async {
-  final dir = Directory('${(await getApplicationDocumentsDirectory()).path}/deck_images');
-  if (!await dir.exists()) await dir.create(recursive: true);
-  final dot = photo.path.lastIndexOf('.');
-  final ext = dot > 0 ? photo.path.substring(dot) : '.jpg';
-  // Nombre nuevo cada vez: así la imagen se refresca aunque Flutter la tenga en caché.
-  final name = '${deckId}_${DateTime.now().millisecondsSinceEpoch}$ext';
-  final file = File('${dir.path}/$name');
-  await file.writeAsBytes(await photo.readAsBytes(), flush: true);
-  // Se guarda la ruta relativa (ver AppPaths).
-  await dao.setImage(deckId, AppPaths.relative('deck_images/$name'));
+  final uri = await deckPhotoDataUri(await photo.readAsBytes());
+  if (uri == null) throw StateError('No se pudo reducir la foto. Prueba con otra.');
+  await dao.setImage(deckId, uri);
 }
 
 /// Diálogo para añadir un mazo que no está en el catálogo, con foto opcional.

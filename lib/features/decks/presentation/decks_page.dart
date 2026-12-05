@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/widgets/common.dart';
+import '../../../app/widgets/home_actions.dart';
 import '../../../app/widgets/sync_widgets.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/database_provider.dart';
@@ -18,6 +19,7 @@ import 'deck_matrix.dart';
 import '../../../core/auth/auth_providers.dart';
 import 'deck_tier_table.dart';
 import 'tier_board.dart';
+import '../../../app/widgets/app_tab_bar.dart';
 
 /// Todos los mazos registrados (inscripción, rondas, gestión).
 /// Ordenados como en edisonformat.net (competitivos, rogue, casual) y luego
@@ -92,71 +94,37 @@ class _DecksPageState extends ConsumerState<DecksPage> with SingleTickerProvider
     final perms = ref.watch(permissionsProvider);
     final tab = _tabs.index;
 
-    // Opciones de la barra según la pestaña.
+    // Compartir: solo en Ranking y Tier list. Gestionar mazos y cerrar la
+    // temporada están en Ajustes (organización).
     final canShareRanking = tab == 0 && current != null && rows != null && rows.isNotEmpty;
     final canShareTier = tab == 1 && current != null && decks != null && decks.isNotEmpty;
-    final canClose = tab == 0 &&
-        current != null &&
-        !_all &&
-        rows != null &&
-        rows.isNotEmpty &&
-        current.status != SeasonStatus.closed &&
-        perms.canCreateTournaments;
-    final menu = [
-      if (canShareRanking)
-        const PopupMenuItem(value: 'share', child: ListTile(leading: Icon(Icons.share), title: Text('Compartir ranking'))),
-      if (canShareTier)
-        const PopupMenuItem(value: 'share', child: ListTile(leading: Icon(Icons.share), title: Text('Compartir tier list'))),
-      if (perms.canCreateTournaments)
-        const PopupMenuItem(value: 'manage', child: ListTile(leading: Icon(Icons.edit_note), title: Text('Gestionar mazos'))),
-      if (canClose)
-        PopupMenuItem(
-          value: 'close',
-          child: ListTile(
-            leading: Icon(Icons.lock_outline, color: AppColors.loss),
-            title: Text('Cerrar temporada ${seasonLabel(current.year, current.quarter)}'),
-          ),
-        ),
-    ];
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('DATOS'),
         actions: [
-          if (_exporting)
-            const Padding(
-              padding: EdgeInsets.all(14),
-              child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
-            )
-          else if (menu.isNotEmpty)
-            PopupMenuButton<String>(
-              tooltip: 'Opciones',
-              icon: const Icon(Icons.settings_outlined),
-              onSelected: (v) => switch (v) {
-                'share' when tab == 0 => _run(() => exportRankingImage(context, season: _all ? null : current!, rows: rows!)),
-                'share' => _shareTier(current!, decks!),
-                'close' => closeSeason(context, ref, current!),
-                _ => context.push('/mazos/gestionar'),
-              },
-              itemBuilder: (_) => menu,
-            ),
+          HomeActions(leading: [
+            if (_exporting)
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)),
+              )
+            else if (canShareRanking || canShareTier)
+              IconButton(
+                tooltip: tab == 0 ? 'Compartir ranking' : 'Compartir tier list',
+                icon: const Icon(Icons.share_outlined),
+                onPressed: () => tab == 0
+                    ? _run(() => exportRankingImage(context, season: _all ? null : current, rows: rows!))
+                    : _shareTier(current, decks!),
+              ),
+          ]),
         ],
-        bottom: TabBar(
-          controller: _tabs,
-          // Con desplazamiento: "Enfrentamientos" no cabe cortado.
-          isScrollable: true,
-          tabAlignment: TabAlignment.center,
-          labelColor: AppColors.neon,
-          unselectedLabelColor: AppColors.textSecondary,
-          indicatorColor: AppColors.neon,
-          dividerColor: Colors.transparent,
-          tabs: const [
-            Tab(text: 'Ranking'),
-            Tab(text: 'Tier list'),
-            Tab(text: 'Mazos'),
-            Tab(text: 'Enfrentamientos'),
-          ],
-        ),
+        bottom: AppTabBar(controller: _tabs, tabs: const [
+          AppTab(Icons.leaderboard_outlined, 'Ranking'),
+          AppTab(Icons.grid_view_outlined, 'Tier list'),
+          AppTab(Icons.table_chart_outlined, 'Mazos'),
+          AppTab(Icons.compare_arrows, 'Enfrentamientos'),
+        ]),
       ),
       body: AsyncView(
         value: seasons,
@@ -278,7 +246,7 @@ class _TierTab extends ConsumerWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
                 child: Text(
-                  'Tiers por el Poder: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · Rogue/Local: sin Top Cut · '
+                  'Tiers por el Poder: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto · F: 3 o más inscripciones sin Top Cut · '
                   'Pocos datos: menos de 3 inscripciones. El detalle de cada mazo, en la pestaña Mazos.',
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
@@ -290,7 +258,7 @@ class _TierTab extends ConsumerWidget {
                 child: Text(
                   '$deckLegend.\n\n'
                   'Los torneos sin Top Cut (menos de 6 jugadores) no cuentan para la conversión.\n'
-                  'Tiers por el Poder: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto. Rogue/Local = 3 o más '
+                  'Tiers por el Poder: S ≥ 58 · A ≥ 54 · B ≥ 50 · C ≥ 45 · D el resto. F = 3 o más '
                   'inscripciones y ningún Top Cut. Pocos datos = menos de 3 inscripciones.\n'
                   'Solo cuentan torneos terminados. Desliza la tabla para ver todas las columnas; '
                   'toca un mazo (en la tabla o en la tier list) para ver sus estadísticas y el desglose de su Poder.',

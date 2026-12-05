@@ -3,6 +3,7 @@
 // puede cambiar quien la subió primero (o el administrador).
 import { ApiError } from './auth.js';
 import { ControlService } from './control.js';
+import { cleanPhone, validateNickname, validatePhone } from './rules.js';
 
 /** Tablas de la app que se sincronizan. */
 export const SYNC_TABLES = [
@@ -248,16 +249,20 @@ export class SyncService {
         }
       }
       // Ficha editada en el teléfono del organizador: la cuenta vinculada
-      // toma su apodo y su teléfono (cuenta y ficha comparten esos datos).
+      // toma su nombre, su apodo y su teléfono (cuenta y ficha comparten
+      // esos datos).
       if (r.t === 'players' && !r.deleted) {
         const d = JSON.parse(r.data);
         const nick = typeof d.nickname === 'string' ? d.nickname.trim().slice(0, 40) : '';
         if (nick) {
           const phone = typeof d.phone === 'string' && d.phone.trim() ? d.phone.trim().slice(0, 30) : null;
+          const alias = typeof d.full_name === 'string' && d.full_name.trim() ? d.full_name.trim().slice(0, 40) : null;
           linked.push(
             this.db
-              .prepare('UPDATE accounts SET nickname = ?, phone = COALESCE(?, phone), updated_at = ? WHERE community_id = ? AND player_id = ? AND (nickname <> ? OR (? IS NOT NULL AND COALESCE(phone, \'\') <> ?))')
-              .bind(nick, phone, new Date(now).toISOString(), community, r.id, nick, phone, phone ?? ''),
+              .prepare(`UPDATE accounts SET nickname = ?1, alias = ?2, phone = COALESCE(?3, phone), updated_at = ?4
+                         WHERE community_id = ?5 AND player_id = ?6
+                           AND (nickname <> ?1 OR COALESCE(alias, '') <> COALESCE(?2, '') OR (?3 IS NOT NULL AND COALESCE(phone, '') <> ?3))`)
+              .bind(nick, alias, phone, new Date(now).toISOString(), community, r.id),
           );
         }
       }
@@ -410,7 +415,8 @@ export class SyncService {
     }
 
     const ALWAYS = new Set(['decks', 'seasons', 'points_scale_entries', 'ranking_snapshots', 'deck_snapshots']);
-    const PRIVATE_PLAYER = ['full_name', 'photo_path', 'notes', 'konami_id', 'phone'];
+    // El nombre (`nickname`) y el apodo (`full_name`) son públicos.
+    const PRIVATE_PLAYER = ['photo_path', 'notes', 'konami_id', 'phone'];
     // Datos solo para quien lleva el torneo (se quitan; la app pone el valor
     // por defecto): cover pagado y notas del organizador.
     const ORGANIZER_ONLY = { tournament_players: ['paid'], tournaments: ['notes', 'checkin_code'] };
@@ -501,8 +507,9 @@ export class SyncService {
       .first();
     if (!r?.data) throw new ApiError(404, 'Esa ficha no existe o aún no está en el servidor.');
     const text = (v, max) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : null);
+    // `nickname` = nombre (obligatorio); `fullName` = apodo (opcional).
     const nickname = text(body?.nickname, 40);
-    if (!nickname) throw bad('Escribe un nickname.');
+    if (!nickname) throw bad('Escribe el nombre.');
     const data = JSON.parse(r.data);
     data.nickname = nickname;
     if ('fullName' in (body ?? {})) data.full_name = text(body.fullName, 80);
@@ -522,9 +529,35 @@ export class SyncService {
         )
         .bind(JSON.stringify(data), changed, me.id, now, community, playerId),
       this.db
-        .prepare('UPDATE accounts SET nickname = ?, phone = COALESCE(?, phone), updated_at = ? WHERE community_id = ? AND player_id = ?')
-        .bind(nickname, data.phone ?? null, new Date(now).toISOString(), community, playerId),
+        .prepare('UPDATE accounts SET nickname = ?, alias = ?, phone = COALESCE(?, phone), updated_at = ? WHERE community_id = ? AND player_id = ?')
+        .bind(nickname, data.full_name ?? null, data.phone ?? null, new Date(now).toISOString(), community, playerId),
     ]);
+    return { ok: true };
+  }
+
+  /**
+   * Nombre, apodo y teléfono de la propia cuenta (Ajustes → Cuenta).
+   * body: { nickname, alias?, phone? }. Con ficha vinculada cambia también
+   * la ficha (como editPlayer); sin ficha, solo la cuenta.
+   */
+  async editMe(token, body) {
+    const me = await this.auth.authenticate(token);
+    const nickname = String(body?.nickname ?? '').trim();
+    const err = validateNickname(nickname) ?? validatePhone(body?.phone ?? '');
+    if (err) throw bad(err);
+    const alias = typeof body?.alias === 'string' && body.alias.trim() ? body.alias.trim().slice(0, 30) : null;
+    const phone = cleanPhone(body?.phone ?? '') || null;
+    if (me.player_id) {
+      const has = await this.db
+        .prepare("SELECT 1 FROM sync_rows WHERE community_id = ? AND tbl = 'players' AND id = ? AND deleted = 0 AND data IS NOT NULL")
+        .bind(me.community_id, me.player_id)
+        .first();
+      if (has) return this.editPlayer(token, me.player_id, { nickname, fullName: alias ?? '', phone: phone ?? '' });
+    }
+    await this.db
+      .prepare('UPDATE accounts SET nickname = ?, alias = ?, phone = ?, updated_at = ? WHERE id = ?')
+      .bind(nickname, alias, phone, new Date(this.auth.now()).toISOString(), me.id)
+      .run();
     return { ok: true };
   }
 

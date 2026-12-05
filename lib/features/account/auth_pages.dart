@@ -284,6 +284,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _user = TextEditingController();
   final _email = TextEditingController();
   final _nick = TextEditingController();
+  final _alias = TextEditingController();
   final _phone = TextEditingController();
   final _pass = TextEditingController();
   final _pass2 = TextEditingController();
@@ -292,7 +293,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
   @override
   void dispose() {
-    for (final c in [_user, _email, _nick, _phone, _pass, _pass2]) {
+    for (final c in [_user, _email, _nick, _alias, _phone, _pass, _pass2]) {
       c.dispose();
     }
     super.dispose();
@@ -309,6 +310,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             email: _email.text,
             password: _pass.text,
             nickname: _nick.text,
+            alias: _alias.text,
             phone: _phone.text,
           );
       go = true;
@@ -373,11 +375,20 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                 controller: _nick,
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
-                  labelText: 'Apodo',
-                  helperText: 'Como te conocen en los torneos',
+                  labelText: 'Nombre',
+                  helperText: 'Sale en el ranking y en los torneos',
                   prefixIcon: Icon(Icons.badge_outlined),
                 ),
                 validator: (v) => AuthRules.validateNickname(v ?? ''),
+              ),
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _alias,
+                maxLength: 30,
+                decoration: const InputDecoration(
+                  labelText: 'Apodo (opcional)',
+                  prefixIcon: Icon(Icons.sell_outlined),
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(

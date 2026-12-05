@@ -385,6 +385,25 @@ Future<void> checkNotifications(Ref ref) async {
       }
     }
 
+    // ── Organizador y administrador: cuentas nuevas por confirmar ──
+    if (mine) {
+      try {
+        final res = await http.request('GET', 'v1/admin/pending-accounts', token: session.token);
+        for (final a in (res['accounts'] as List?) ?? const []) {
+          if (a is! Map) continue;
+          final name = '${a['nickname'] ?? '?'}';
+          await notify(
+            'acct:${a['id']}',
+            'Cuenta nueva por confirmar',
+            '$name (@${a['username']}) aún no confirmó su Gmail. Confírmala en Ajustes → Cuenta.',
+            route: '/ajustes',
+          );
+        }
+      } on AuthException {
+        // Servidor anterior a la 1.22.
+      }
+    }
+
     // Servicio "Torneo en curso": mientras juego, llevo o arbitro un torneo
     // en juego, para que la app siga avisando minimizada.
     final background = prefs.getBool(_backgroundKey) ?? true;

@@ -124,9 +124,9 @@ Konami no publica fórmula de tier list (sus "Deck Breakdown" de YCS solo cuenta
 
 ## Listas de mazos · Paso 1 (base de cartas e imágenes)
 - **Base de cartas** `assets/cards/edison_cards.json`: cartas legales en Edison según YGOPRODeck (`format=edison`), nombre en inglés, tipo, copias permitidas por la banlist (`ban_edison`; correcciones en `tools/cards/banlist_edison.txt`) y códigos de ilustraciones alternativas. La genera `tools/cards/build_card_db.py` en un **repositorio público aparte, `garaje-tcg-cartas`** (así el código de la app sigue privado), con el workflow `tools/cards/cartas.yml`; se descarga de `https://lachy97.github.io/garaje-tcg-cartas/edison_cards.json` y se copia a `assets/cards/`. Pasos en `tools/cards/LEEME.md`. Hasta entonces la app trae una base vacía.
-- **Imágenes**: el mismo workflow las baja una vez de YGOPRODeck (≈10 por segundo, sin enlazarlas directo) y las publica en GitHub Pages `lachy97.github.io/garaje-tcg-cartas` (se descartó Cloudflare: más pasos y posible bloqueo de cuentas desde Cuba). `s/{código}.jpg` carta pequeña, `a/{código}.jpg` ilustración recortada. La app prueba los servidores en orden, comprueba que la respuesta sea un JPEG y guarda cada imagen en el teléfono la primera vez.
+- **Imágenes**: el mismo workflow las baja una vez de YGOPRODeck (≈10 por segundo, sin enlazarlas directo) y las publica en GitHub Pages `lachy97.github.io/garaje-tcg-cartas` (se descartó Cloudflare: más pasos). `s/{código}.jpg` carta pequeña, `a/{código}.jpg` ilustración recortada. La app prueba los servidores en orden, comprueba que la respuesta sea un JPEG y guarda cada imagen en el teléfono la primera vez.
 - **Permiso INTERNET** en Android: solo para estas imágenes; el resto de la app sigue sin conexión.
-- **Ajustes → Cartas**: cuántas cartas hay, "Probar descarga de imágenes" (tiempo de cada servidor, para probar desde Cuba) y borrar las imágenes guardadas.
+- **Ajustes → Cartas**: cuántas cartas hay, "Probar descarga de imágenes" (tiempo de cada servidor) y borrar las imágenes guardadas.
 
 ## Inscripción: último mazo y cover
 - Al inscribir (normal o tardía), cada jugador aparece con su **último mazo**: el de su inscripción en el torneo empezado más reciente por fecha (sin contar el actual, los torneos en inscripción ni los borrados; si en el último no tenía mazo, vale el anterior). Se cambia con el icono de mazo antes de inscribir, o tocando al jugador ya inscrito mientras el torneo esté en inscripción.
@@ -174,7 +174,7 @@ Konami no publica fórmula de tier list (sus "Deck Breakdown" de YCS solo cuenta
 
 ## Imagen de la lista: diseño único (02/11)
 - Se deja **un solo diseño** (se quitan los modelos Clásico y Contraste): base del Contraste (fondo en degradado del tono de la ilustración principal; la ilustración ocupa todo el alto del lado derecho) y, en la zona de la lista, las letras y paneles del Clásico: GARAGE TCG + torneo · fecha, puesto en dorado, jugador, "MAZO" y el mazo; MAIN (morado, 10 por fila), SIDE (turquesa) y EXTRA (naranja), una imagen por copia.
-- Abajo a la derecha: **GARAGE TCG · EDISON FORMAT · CUBA** con la bandera de Cuba (dibujada, sin archivo). Ya no sale el nombre de la carta principal.
+- Abajo a la derecha: **GARAGE TCG · EDISON FORMAT**. Ya no sale el nombre de la carta principal.
 - Formatos: **Actual** (1600 px de ancho, alto según la lista) o **16:9** (1920 × 1080; el Main se ajusta para que quepa).
 - En el editor solo se elige la **imagen principal** (las columnas de imagen secundaria y fondo de la v9 se conservan pero no se usan).
 
@@ -201,7 +201,7 @@ Konami no publica fórmula de tier list (sus "Deck Breakdown" de YCS solo cuenta
 - **Rondas**: el tiempo de la ronda en juego queda **fijo arriba**; los cruces se desplazan por debajo.
 
 ## Cuentas y roles · preparación (09/11)
-Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un **servidor simulado dentro del teléfono**. Cuando exista el servidor (Cloudflare Workers + D1, tras probar la fase 0 desde Etecsa) solo se cambia la implementación de `AuthApi` en `lib/core/auth/auth_providers.dart`.
+Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un **servidor simulado dentro del teléfono**. Cuando exista el servidor (Cloudflare Workers + D1, tras una prueba de conexión) solo se cambia la implementación de `AuthApi` en `lib/core/auth/auth_providers.dart`.
 - **Decidido**: los jueces **no necesitan licencia** (usan la del organizador del torneo). **Lo propio es gratis**: sin licencia el jugador ve su ficha y sus torneos (abiertos y terminados), el ranking y la tier list. La licencia da las estadísticas de todos los mazos (tabla de mazos, matriz, ficha de cada mazo) y, al organizador, llevar torneos.
 - **Sin cuenta = modo local**: el teléfono funciona exactamente como hasta ahora (todo permitido). La pantalla de licencia sigue igual para todos.
 - **Cuenta** (Ajustes → Cuenta): usuario único (3–20, letras sin tilde, números, `.` `_`, sin distinguir mayúsculas), Gmail obligatorio y único, apodo, teléfono opcional, contraseña (≥ 8 con letras y números). Código de 6 dígitos al Gmail, válido 15 min, 5 intentos por código, 3 códigos por hora y 60 s entre códigos. Inicio de sesión con usuario o Gmail; sesión de 30 días que funciona sin conexión. Olvidé / cambiar contraseña con código al Gmail (cierra las demás sesiones).
@@ -212,7 +212,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 
 ## Servidor de cuentas (09/11)
 - Carpeta **`server/`**: Cloudflare Workers + D1 en JavaScript sin dependencias (solo `wrangler` para publicar). Guía paso a paso en `server/LEEME.md` (cuenta de Cloudflare, Node.js, base D1, publicar, fase 0, Brevo). Pruebas con `npm test` (Node 22, simulan D1 con SQLite).
-- Si desde Cuba no responde sin VPN, **se usa VPN** para acceder (decidido); los torneos siguen funcionando sin conexión.
+- Sin conexión los torneos siguen funcionando; los cambios esperan en la cola.
 - Publicación **desde el PC** con `npm run deploy`. Remitente de los códigos: un **Gmail nuevo del club** verificado en Brevo.
 - Administrador: la cuenta registrada con el Gmail guardado en el secreto `ADMIN_EMAIL`. Sin Brevo configurado el servidor queda en **modo de pruebas** (`DEV_CODES = "1"`): devuelve el código y la app lo muestra; pasar a `"0"` antes de abrir el registro a los jugadores.
 - Seguridad: PBKDF2-SHA256 100.000 iteraciones, tokens y códigos guardados como hash, 10 inicios fallidos cada 15 min.
@@ -227,9 +227,8 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - Límites conocidos: las fotos propias de jugadores y mazos no se suben (solo su ruta). "Volver a subir todo" marca las filas con la hora actual (si se usa desde un teléfono con datos viejos, pisaría datos más nuevos del servidor). Por ahora solo un teléfono organizador (el de Lachy).
 
 ## Fase 0: resultado (10/11)
-- `https://garage-tcg-api.garagetcg.workers.dev/v1/health` desde Cuba con datos de Etecsa: **sin VPN no responde; con VPN sí**. Se sigue con Cloudflare y los teléfonos usan **VPN** para conectarse (decidido). Los torneos siguen funcionando sin conexión y los cambios esperan en la cola hasta que haya VPN.
-- La app ya avisa "El servidor no responde. Revisa la conexión (o prueba con VPN)" cuando no llega.
-- Si más adelante se quiere evitar la VPN, opciones a estudiar: dominio propio delante del Worker o un reenvío desde un proveedor accesible desde Cuba (no implementado).
+- `https://garage-tcg-api.garagetcg.workers.dev/v1/health` responde. Se sigue con Cloudflare. Los torneos siguen funcionando sin conexión y los cambios esperan en la cola hasta que vuelva.
+- La app avisa "El servidor no responde. Revisa la conexión" cuando no llega.
 
 ## Fase 3: app del jugador (10/11)
 - **Sin licencia con cuenta**: los jugadores y jueces que inician sesión entran a la app sin licencia (lo suyo es gratis). La pantalla de licencia tiene ahora "¿Eres jugador? Iniciar sesión / Crear cuenta". Sin cuenta, o con cuenta de organizador, sigue haciendo falta la licencia.
@@ -241,7 +240,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - Si el administrador vincula la ficha más tarde, el teléfono vuelve a bajar todo.
 
 ## Correos: SendPulse (10/11)
-- Brevo no acepta direcciones de Cuba. Se usa **SendPulse** (ya probado desde Cuba en otra app): SMTP API con OAuth (ID + Secret), HTML en base64, token de 1 h guardado en el Worker y reintento si vence. Secretos `SENDPULSE_ID`, `SENDPULSE_SECRET`, `MAIL_FROM`. Brevo sigue como alternativa (`BREVO_API_KEY`). Guía: `server/LEEME.md`, paso 9.
+- Se usa **SendPulse** como alternativa a Brevo: SMTP API con OAuth (ID + Secret), HTML en base64, token de 1 h guardado en el Worker y reintento si vence. Secretos `SENDPULSE_ID`, `SENDPULSE_SECRET`, `MAIL_FROM`. Brevo sigue como alternativa (`BREVO_API_KEY`). Guía: `server/LEEME.md`, paso 9.
 
 ## Correos: Gmail del club + aprobación del administrador (10/11)
 - SendPulse sin dominio propio solo deja enviar en modo prueba (50 correos, remitente de ellos) y no se quiere usar el dominio de la otra cuenta. Se envía **desde el Gmail del club por SMTP** (`server/src/smtp.js`, sockets TCP de Workers, TLS en el puerto 465, AUTH con **contraseña de aplicación**). Secretos `GMAIL_USER` y `GMAIL_APP_PASSWORD`. Orden: Gmail → SendPulse → Brevo.
@@ -274,12 +273,12 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - Código: `lib/features/tournaments/domain/round_import.dart` (Dart puro, `test/round_import_test.dart`), `TournamentService.replaceFirstRound`.
 
 ## Acceso solo con cuenta y espaciado de botones (11/11)
-- **La app solo se usa con sesión iniciada** (decisión del 11/11, reemplaza al "Continuar sin cuenta"): sin sesión solo se ve la pantalla de inicio (**Iniciar sesión** / **Crear cuenta**); no se puede navegar a nada más. Al cerrar sesión se vuelve ahí. Iniciar sesión o crear cuenta necesita conexión (con VPN); la sesión se guarda en el teléfono (30 días) y funciona sin conexión. Después de la sesión sigue la licencia: organizadores y administrador la necesitan, jugadores y jueces no. La pantalla de licencia tiene "Cerrar sesión" para entrar con otra cuenta. Código: `lib/features/account/start_screen.dart` (`StartGate` envuelve a `LicenseGate`).
+- **La app solo se usa con sesión iniciada** (decisión del 11/11, reemplaza al "Continuar sin cuenta"): sin sesión solo se ve la pantalla de inicio (**Iniciar sesión** / **Crear cuenta**); no se puede navegar a nada más. Al cerrar sesión se vuelve ahí. Iniciar sesión o crear cuenta necesita conexión; la sesión se guarda en el teléfono (30 días) y funciona sin conexión. Después de la sesión sigue la licencia: organizadores y administrador la necesitan, jugadores y jueces no. La pantalla de licencia tiene "Cerrar sesión" para entrar con otra cuenta. Código: `lib/features/account/start_screen.dart` (`StartGate` envuelve a `LicenseGate`).
 - Botones apilados con separación de 10 dp (Ajustes → Servidor, administrador, y en todos los diálogos cuando los botones no caben en una fila). El aviso de "Generar ronda 1" muestra las tres opciones (Al azar, Definir cruces, Importar texto) en vertical, a todo el ancho y con una línea de explicación.
 
 ## Sesión que se renueva sola y mejoras de uso (11/11)
 - **Sesión deslizante**: `GET /v1/me` renueva la sesión (30 días desde ese momento) y devuelve `expiresAt`. La app lo llama al abrirse y al volver a ella (como mucho una vez por hora) si hay conexión. Así nadie se queda fuera en medio de un torneo: solo hay que volver a iniciar sesión si se pasan 30 días seguidos sin abrir la app con conexión. Necesita volver a desplegar el servidor (`npm run deploy`); con el servidor anterior la app sigue funcionando (sin renovar).
-- **Iniciar sesión**: recuerda el último usuario o Gmail del teléfono y pone el cursor en la contraseña; teclado de correo sin autocorrección, "siguiente" pasa a la contraseña y "listo" entra; botón de mostrar/ocultar contraseña con nombre para lector de pantalla. El aviso de "sin conexión" recuerda activar la VPN.
+- **Iniciar sesión**: recuerda el último usuario o Gmail del teléfono y pone el cursor en la contraseña; teclado de correo sin autocorrección, "siguiente" pasa a la contraseña y "listo" entra; botón de mostrar/ocultar contraseña con nombre para lector de pantalla. El aviso de "sin conexión" dice qué revisar.
 - **Botón atrás** en la pantalla principal: en Ranking, Mazos o Jugadores vuelve a Torneos; en Torneos hay que pulsarlo dos veces seguidas para salir ("Pulsa atrás otra vez para salir"), para no cerrar la app sin querer durante un torneo.
 
 ## Inscripción desde la app (11/11)
@@ -330,7 +329,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - **Ranking ya calculado (privacidad #4)**: con la ficha pública, los resultados de los torneos terminados tienen que llegar a los teléfonos igual (de ellos salen torneos, mazos y winrate de cada ficha), así que mandar el ranking calculado no ocultaría nada más y obligaría a duplicar en el servidor el cálculo del ranking y de la tier list. Se queda como está: los jugadores sin licencia reciben esas partidas pero la app no les muestra las estadísticas de mazos.
 
 ## Tanda 6: avisos en el teléfono (12/11)
-- **Sin Google** (Firebase está bloqueado en Cuba): los avisos los genera la propia app con `flutter_local_notifications` cada vez que sincroniza (cada 30 s con la app abierta o recién cerrada, y al volver a ella). Si Android cierra la app del todo, los avisos llegan al abrirla de nuevo. No hay avisos con la app cerrada del todo; para eso haría falta un servicio en segundo plano (más batería) o Google.
+- **Sin Google (Firebase)**: los avisos los genera la propia app con `flutter_local_notifications` cada vez que sincroniza (cada 30 s con la app abierta o recién cerrada, y al volver a ella). Si Android cierra la app del todo, los avisos llegan al abrirla de nuevo. No hay avisos con la app cerrada del todo; para eso haría falta un servicio en segundo plano (más batería) o Google.
 - **Jugador**: ronda nueva con su mesa y rival (o BYE), quedan 5 minutos, se acabó el tiempo, su rival reportó el resultado (para confirmar), y cambios en su inscripción (aceptada, rechazada, lista de espera).
 - **Organizador y jueces**: llamadas al juez, resultados en disputa y solicitudes de inscripción nuevas.
 - Cada aviso sale una sola vez (se recuerdan los últimos 400). **Ajustes → Avisos** los apaga. El permiso de Android 13+ se pide la primera vez que se entra a la app.
@@ -340,7 +339,6 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - **Torneo borrado seguía saliendo a los jugadores** en "Inscripción abierta": el borrado es lógico (`deleted_at` en la fila), y el servidor solo miraba su marca `deleted`. Ahora inscripciones y acciones de mesa ignoran también las filas con `deleted_at` (torneos, inscritos quitados). Las bajas de inscritos tampoco cuentan ya para el cupo ni para "ya inscrito".
 - **Icono de los avisos**: silueta blanca de la casa del logo (`res/drawable-*/ic_notification.png`, tintada de verde), con `res/raw/keep.xml` para que la compilación de release no la quite.
 - **Jugadores del torneo**: la cabecera, las tarjetas (inscripción desde la app, check-in, jueces, penalizaciones) y el buscador ya no quedan fijos; todo se desplaza junto con la lista de inscritos.
-- Probado desde Cuba con internet (sin VPN): funciona.
 
 ## Mejoras de estabilidad del torneo (14/11)
 - **¿Me llegan los reportes?** En la ronda actual, el organizador ve "Sincronizado hace 12 s". En ámbar a partir de 1 min; en rojo a partir de 2 min o si hay error ("los reportes de los jugadores no te llegan"), con **Reintentar**.
@@ -356,7 +354,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - Quién lleva cada torneo se guarda en el teléfono: sin conexión no se toma por propio un torneo que lleva otro.
 
 ## Copia de seguridad antes de cada torneo (14/11)
-- **`npm run backup`** (en `server`, con VPN): exporta la base D1 entera a `server/backups/garage-tcg_AAAA-MM-DD_HHMM.sql` y guarda al lado la **marca de Time Travel** de ese momento (`.marca.txt`). La carpeta `backups` tiene su propio `.gitignore`: nunca se sube a git (correos, teléfonos, cuentas).
+- **`npm run backup`** (en `server`): exporta la base D1 entera a `server/backups/garage-tcg_AAAA-MM-DD_HHMM.sql` y guarda al lado la **marca de Time Travel** de ese momento (`.marca.txt`). La carpeta `backups` tiene su propio `.gitignore`: nunca se sube a git (correos, teléfonos, cuentas).
 - **Dos capas**: Time Travel de Cloudflare (volver a cualquier minuto de los últimos 7 días en el plan gratis, con la marca o una hora) y el `.sql` en el PC para más allá de 7 días o si se pierde la base. Pasos para restaurar en `server/LEEME.md` §17.
 - **Tras restaurar, los teléfonos se recuperan solos**: si un teléfono pide cambios desde una secuencia mayor que la del servidor (la base volvió atrás), el servidor responde `reset` con `seq: 0` y el teléfono baja todo de nuevo (funciona con las versiones de la app ya instaladas). Los organizadores usan "Volver a subir todo" para devolver al servidor lo que se perdió.
 
@@ -394,13 +392,13 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - **Avisos**: la llamada al juez ya no lleva el nombre del torneo. Menús ⋮ con borde.
 
 ## Versión web para iPhone (15/11) — servidor 1.12.0
-- **Por qué**: en iPhone no se instala una APK, y publicar en el App Store o en TestFlight pide una cuenta de Apple (99 USD/año) que desde Cuba no se puede sacar. Solución provisional: la **misma app de Flutter compilada para web**, publicada en Cloudflare Pages (`garage-tcg.pages.dev`). En Safari se puede "Añadir a pantalla de inicio". Android sigue igual.
+- **Por qué**: en iPhone no se instala una APK, y publicar en el App Store o en TestFlight pide una cuenta de Apple (99 USD/año). Solución provisional: la **misma app de Flutter compilada para web**, publicada en Cloudflare Pages (`garage-tcg.pages.dev`). En Safari se puede "Añadir a pantalla de inicio". Android sigue igual.
 - **Mismo código**, con estas diferencias en la web (`kIsWeb`):
   - **Base de datos**: SQLite en WebAssembly (`web/sqlite3.wasm` y `web/drift_worker.js`, compilado desde `tool/drift_worker.dart`), guardada en el navegador.
   - **Conexión**: `fetch` del navegador (paquete `http`) en lugar de `dart:io`; Android usa exactamente el mismo código que antes (`core/platform/http_transport*.dart`).
   - **Solo consulta, juego y arbitraje**: en la web nadie lleva torneos (`Permissions.webReadOnly`) y todos bajan datos. Los organizadores usan Android.
   - **Sin** avisos del sistema, servicio en primer plano, copias de seguridad, fotos propias de mazos ni descarga de cartas. Las cartas se ven directamente desde GitHub Pages y compartir imágenes usa el menú de compartir del navegador.
-- **Motor de Flutter servido desde la propia web** (`--no-web-resources-cdn`): los servidores de Google están bloqueados en Cuba.
+- **Motor de Flutter servido desde la propia web** (`--no-web-resources-cdn`): la web no depende de los servidores de Google.
 - **Servidor**: CORS (`Access-Control-Allow-Origin: *` y respuesta a `OPTIONS`). Es seguro porque la sesión va en `Authorization`, no en cookies.
 - **Probado** con un servidor local: la web entra sin cuenta, inicia sesión, baja los datos y muestra "Mi mesa ahora" con cuenta atrás, reportar y llamar al juez.
 - **Despliegue**: workflow `build-web.yml`. Si están los secretos de Cloudflare publica solo; si no, deja la web como artefacto para publicarla a mano (LEEME §20).
@@ -439,7 +437,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - **Filtro por mazo del ranking**: incluye a todos los que jugaron con ese mazo en al menos un torneo terminado de la temporada, no solo a quienes lo usaron por última vez (`seasonPlayerDecksProvider`, con prueba). La columna "Mazo" sigue mostrando el último.
 
 ## Incidente del primer evento oficial (15/11) — app y servidor 1.13.1
-- **Qué pasó**: durante el evento se cerraron las sesiones de todos y nadie podía volver a entrar ("error de servidor", también con VPN).
+- **Qué pasó**: durante el evento se cerraron las sesiones de todos y nadie podía volver a entrar ("error de servidor").
 - **Causa en la app (seguro)**: al abrir la app o al fallar una sincronización, `refreshAccount` cerraba la sesión del teléfono ante **cualquier** error que no fuera de red. Una página de error de Cloudflare (servidor saturado o límite del plan) o un 500 sacaba a todos a la vez.
 - **Por qué no podían volver a entrar (muy probable)**:
   - El plan gratis de Workers da **10 ms de CPU por petición**.
@@ -453,7 +451,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - **Páginas de bajada de 250 filas** (unos 4 ms de CPU) en lugar de 1.000.
   - Pruebas: `test/server_errors_test.dart` (página de Cloudflare, 500, 401 y 429).
 - **Si vuelve a pasar**: con la app nueva, nadie pierde la sesión, y al recuperarse el servidor todo sigue solo. La solución definitiva del límite de CPU es Workers Paid (5 USD/mes, 30 s de CPU por petición), si alguien puede pagarlo.
-- **Causa confirmada (15/11, `wrangler tail`)**: `D1_ERROR: Your account has exceeded D1's free tier daily row read limit`. El plan gratis de D1 permite **5 millones de filas leídas al día**, y el contador se reinicia a las 00:00 UTC (19:00–20:00 en Cuba). Lo que fallaba era la base de datos, no la CPU. Por eso `/v1/health` fallaba a ratos: su `COUNT(*)` de cuentas también lee filas.
+- **Causa confirmada (15/11, `wrangler tail`)**: `D1_ERROR: Your account has exceeded D1's free tier daily row read limit`. El plan gratis de D1 permite **5 millones de filas leídas al día**, y el contador se reinicia a las 00:00 UTC (hora UTC). Lo que fallaba era la base de datos, no la CPU. Por eso `/v1/health` fallaba a ratos: su `COUNT(*)` de cuentas también lee filas.
 
 ## Menos lecturas en D1 (15/11) — servidor 1.14.0, migración 0009
 - **De dónde salían las lecturas**: cada teléfono sincroniza cada 30 s, y cada sincronización releía datos que no habían cambiado:
@@ -522,7 +520,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - `/v1/health` no comprueba la versión.
   - Requisito: cada APK nuevo debe tener un número de compilación mayor (el que sale entre paréntesis en Ajustes → Acerca de).
 - **Actualizar desde la propia app** (pendiente, solo análisis):
-  - Alojar el APK donde se descargue desde Cuba sin VPN (Cloudflare R2, gratis hasta 10 GB y sin coste de descarga).
+  - Alojar el APK donde se descargue fácil (Cloudflare R2, gratis hasta 10 GB y sin coste de descarga).
   - Que el servidor diga cuál es la última versión (`/v1/app/latest`: compilación, enlace por arquitectura, SHA-256, tamaño, novedades).
   - Que GitHub Actions lo publique al compilar.
   - En la app: descarga con reanudación y comprobación de SHA-256, `REQUEST_INSTALL_PACKAGES` + FileProvider + un plugin para abrir el instalador, y elegir el APK de su arquitectura.
@@ -775,3 +773,37 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 
 ## Tier list y tabla en pestañas separadas (03/12) — app 0.3.8 (10)
 - Datos tiene ahora 4 pestañas: **Ranking · Tier list · Mazos · Enfrentamientos**. "Tier list" muestra solo la gráfica con las imágenes de los mazos (tocar un mazo abre sus estadísticas); "Mazos" muestra la tabla con el Poder y todos los datos. "Compartir tier list" sigue en la pestaña Tier list.
+
+## Correcciones de interfaz y fotos de mazo para todos (04/12) — app 0.3.9 (11), servidor sin cambios
+- **Web**: la pantalla de "Cargando…" usa el logo nuevo (`web/carga.png`, texto gris); iconos de la web (favicon, 192/512, maskable, iPhone) regenerados desde `assets/logo/app_icon.png`. En pantallas anchas (ordenador) la app se ve con el ancho de un teléfono, centrada (`_PhoneWidth`, 560): el perfil y las tablas ya no se estiran. Las casillas de estadísticas del perfil tienen alto fijo.
+- **Calculadora**: botón **X** (salir) siempre a la vista en el centro, sobre la línea entre los dos lados (en la web y en iPhone no hay botón atrás).
+- **Fotos propias de mazo para todos**: antes se guardaban como archivo en el teléfono que las puso (solo las veía él). Ahora se reducen (~256 px, JPEG) y se guardan dentro de la base como `data:image/jpeg;base64,…` en `decks.image_path` (máx. 40 KB; el servidor acepta filas de 64 KB), así llegan a todos los teléfonos y a la web con la sincronización y viajan en las copias .gtcg. Las fotos antiguas (`docs:deck_images/…`) las convierte solo el teléfono que las tiene, al sincronizar con cuenta de organizador o administrador (`embedLocalDeckPhotos`). Código: `lib/core/utils/deck_photo.dart`.
+- **Tier list**: el tier "Rogue/Local" pasa a llamarse **F** (los peores: 3 o más inscripciones y ningún Top Cut). Las fotos de temporada antiguas con `rogue` se leen como F.
+- **Pestañas iguales en toda la app** (`AppTabBar`): solo iconos (el nombre al mantener pulsado), repartidos a lo ancho y centrados, mismo estilo en Datos (Ranking, Tier list, Mazos, Enfrentamientos), perfil (Resumen, Rivales, Historial), ficha del mazo (Resumen, Pilotos, Rivales, Torneos, Partidas), torneo (Jugadores, Rondas, Clasificación) y su resumen (Participantes, Mazos, Listas).
+- **Selector de temporada**: texto blanco en modo oscuro (con cualquier tema), del color del texto en modo claro; centrado de verdad (compensa la flecha). En Torneos, centrado bajo el logo y sin el botón de ordenar (siempre los más recientes primero).
+- **Ranking**: el filtro de mazo deja escribir para buscar (sin tildes) además de elegir de la lista; sin texto, dice "Mazo"; la X lo quita. La tarjeta "Vas Nº…" queda alineada con el buscador y la tabla, y si estás empatado con quien tienes delante lo dice en vez de "te faltan 0,00".
+- **Iconos neutros**: los iconos de la barra superior y todos los botones de icono (calculadora, ajustes, perfil, atrás…) son grises en todos los temas; solo cambian de color los que indican un estado (pestaña o sección elegida).
+
+## Segunda tanda de correcciones (04/12) — app 0.4.0 (12), servidor 1.22.0, migración 0013
+- **Textos**: se quitan de la app y de la documentación las referencias a una red o un país concretos y a conexiones especiales. Los mensajes de "sin conexión" dicen "Revisa los datos o el wifi". La imagen de las listas lleva "GARAGE TCG · EDISON FORMAT", sin bandera. La app se prepara para clubes de TCG de EE. UU. y otros países; todo lo de ahora es simulación.
+- **Barra de arriba fija en todas las secciones** (`HomeActions`): calculadora, nube de sincronización y Ajustes en Torneos, Datos y Jugadores / Mi perfil. En Torneos la barra queda fija al desplazar y el logo se pliega. En Datos, Ranking y Tier list añaden solo el icono de **compartir**. **Gestionar mazos** y **Cerrar temporada** pasan a Ajustes → Organización (quien crea torneos); cerrar pide elegir la temporada abierta y confirmar.
+- **Nombre obligatorio y apodo opcional**:
+  - La columna `nickname` de fichas y cuentas guarda ahora el **nombre**, que es lo que se muestra en toda la app. El **apodo** va en `full_name` (ficha) y en `alias` (cuenta, nueva). Formularios: "Nombre *" y "Apodo (opcional)" (ficha y crear cuenta). El perfil muestra el apodo entre comillas debajo del nombre.
+  - El apodo es **público** (sale del filtro de datos privados del servidor). El teléfono, el Konami ID y las notas siguen siendo privados.
+  - Migración `0013_nombre.sql` (`npm.cmd run db:nombre`), una sola vez: las fichas con nombre completo lo pasan a nombre y su apodo de antes queda como apodo; las fichas vinculadas cuya cuenta usaba otro apodo toman ese apodo; las cuentas vinculadas toman nombre y apodo de su ficha. Con la copia del 30/11: 28 fichas y 24 cuentas con apodo.
+  - **Ajustes → Cuenta → Editar nombre y apodo** (`POST /v1/me/profile`): con ficha vinculada cambia también la ficha; sin ficha, solo la cuenta. Al vincular, la ficha toma nombre, apodo y teléfono de la cuenta.
+  - La corrección del torneo del 08/11 busca a Lachy Lawton por nombre o por apodo.
+- **Nuevo torneo**: nombre, fecha y hora con el mismo alto (56), borde y márgenes; los selectores de rondas y minutos también alineados.
+- **Opciones del torneo** (inscripción): desplegadas al abrir.
+- **Cabecera del torneo** (estado, fecha, rondas, Top): debajo de las pestañas, no dentro de la barra; las pestañas quedan iguales que en el resto de la app.
+- **Avisos de cuentas por confirmar**: el organizador y el administrador reciben "Cuenta nueva por confirmar" cuando una cuenta lleva más de 10 min sin confirmar su Gmail (últimos 7 días; una vez por cuenta). Toca para abrir Ajustes. `GET /v1/admin/pending-accounts`, incluido en el poll.
+- **Eliminar torneo**: sale de la lista de Torneos (estaba en el ⋮ de cada tarjeta, fácil de tocar sin querer) y pasa al menú ⋮ dentro del torneo, en rojo, con confirmación y Deshacer.
+- **Inscripción**: buscador, Inscribir y opciones en una barra fija arriba (mismo alto, 44); contadores, tarjetas e inscritos se desplazan debajo. El buscador sale siempre.
+- **Pantalla para proyectar**: icono de panel (`dashboard`) en vez del de televisor, que parecía "enviar a la TV".
+- Pestañas: todas con iconos (`AppTabBar`), verificado. El icono de la pestaña del navegador ya es el nuevo desde la 0.3.9; se verá al publicar la web.
+
+## Tercera tanda de correcciones (05/12) — app 0.4.1 (13), servidor 1.23.0 (sin migración)
+- **Calculadora con el tema de la app**: por defecto usa los mismos colores que la app (tema de Ajustes → Apariencia y modo claro u oscuro), y cambia con ellos. En Opciones de la calculadora, la primera muestra es **"Como la app"**; quien quiera otro elige cualquiera de los demás y se recuerda en el teléfono. Clave nueva `duel.themeChoice`: todos empiezan con el tema de la app (la elección anterior, `duel.theme`, no se usa).
+- **Cover al terminar el torneo**: revisado el código (terminar, Top Cut, deshacer ronda, inscribir, importar y sincronizar) y no hay nada que marque el cover. En la copia del 30/11 el cover viene así del teléfono que lleva el torneo (p. ej. Torneo #8: 36 de 39 pagados, con 3 sin marcar). Se añade una prueba: un torneo completo con Top Cut termina con el cover solo en quien se marcó. Pendiente: saber en qué teléfono o vista se vio.
+- **El organizador y el administrador pueden ser el árbitro** de un torneo: salen en "Elegir árbitro" junto a las cuentas con rol Árbitro (con su rol al lado) y el servidor los acepta (`/v1/staff/candidates` y `addJudge`). Como cualquier árbitro, no pueden jugar ese torneo. La "Vista de sala" (martillo) sale también en la pantalla completa del torneo cuando quien la abre es su árbitro.
+- **Web distinta de la app**: la web publicada era la 0.3.8 (último push); la 0.3.9, la 0.4.0 y esta tanda aún no están subidas, por eso faltan los cambios (pestañas con iconos, ancho de teléfono, barra fija…). Se publica sola al hacer push. Además, la web ya no usa el service worker de Flutter (obsoleto): podía dejar una copia vieja en el navegador, sobre todo en iPhone con la web en la pantalla de inicio. `web/flutter_bootstrap.js` quita el que hubiera y carga siempre la última versión. Diferencias que siguen a propósito: en la web nadie lleva torneos (solo consulta, juego y arbitraje), y no hay avisos del sistema, copias de seguridad ni fotos propias. La primera carga en la web tarda más (base de datos en el navegador).

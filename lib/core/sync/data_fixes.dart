@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../db/app_database.dart';
+import '../utils/deck_photo.dart';
 
 /// Correcciones puntuales de datos ya jugados. Las hace el teléfono del
 /// organizador (o del administrador) antes de subir sus cambios, así llegan a
@@ -8,6 +9,10 @@ import '../db/app_database.dart';
 /// `sync_state`) y no hace nada si los datos ya están bien.
 Future<void> applyDataFixes(AppDatabase db) async {
   await _once(db, 'fix:2026-11-08:chain-blackwing', () => fixChainBlackwing(db));
+  // Fotos propias de mazo que solo estaban en este teléfono: a la base.
+  try {
+    await embedLocalDeckPhotos(db);
+  } catch (_) {}
 }
 
 Future<void> _once(AppDatabase db, String key, Future<bool> Function() fix) async {
@@ -36,7 +41,11 @@ Future<bool> fixChainBlackwing(AppDatabase db) async {
   }).toList();
   if (day.isEmpty) return false;
   final players = await (db.select(db.players)..where((p) => p.deletedAt.isNull())).get();
-  final lachy = players.where((p) => p.nickname.trim().toLowerCase() == 'lachy lawton').firstOrNull;
+  // Por nombre o por apodo (desde el 04/12 el nombre es obligatorio y el
+  // apodo opcional: "Lachy Lawton" puede estar en cualquiera de los dos).
+  final lachy = players
+      .where((p) => [p.nickname, p.fullName ?? ''].any((n) => n.trim().toLowerCase() == 'lachy lawton'))
+      .firstOrNull;
   if (lachy == null) return false;
   var found = false;
   for (final t in day) {

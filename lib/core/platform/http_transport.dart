@@ -30,12 +30,12 @@ class HttpTransport {
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
       return (res.statusCode, text);
     } on TimeoutException {
-      throw const AuthNetworkException('El servidor no responde. Revisa la conexión (o prueba con VPN).');
+      throw const AuthNetworkException('El servidor no responde. Revisa la conexión.');
     } on HandshakeException {
       throw const AuthNetworkException('No se pudo conectar de forma segura con el servidor.');
     } on SocketException {
       throw const AuthNetworkException(
-          'Sin conexión con el servidor. Revisa los datos o el wifi, y que la VPN esté activada.');
+          'Sin conexión con el servidor. Revisa los datos o el wifi.');
     } on HttpException catch (e) {
       throw AuthNetworkException('Error de conexión: ${e.message}');
     }

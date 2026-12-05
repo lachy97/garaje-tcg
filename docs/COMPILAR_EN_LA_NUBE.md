@@ -1,12 +1,11 @@
-# Compilar la APK en la nube (sin VPN)
+# Compilar la APK en la nube
 
 La PC solo **sube el código** (≈1 MB) a GitHub; GitHub compila en sus servidores
 y tú **bajas la APK** (≈10 MB). Nada de Gradle, Android SDK ni repositorios de
 Google en tu conexión.
 
-> GitHub está disponible para cuentas personales en Cuba (repositorios públicos,
-> privados y GitHub Actions). Plan gratis: 2000 min/mes en repos privados;
-> cada compilación tarda ~8-12 min.
+> Plan gratis de GitHub: 2000 min/mes en repos privados; cada compilación
+> tarda ~8-12 min.
 
 ---
 

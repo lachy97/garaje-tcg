@@ -36,7 +36,7 @@ const kDefaultTierStyles = <DeckTier, TierStyle>{
   DeckTier.b: TierStyle('B', Color(0xFFD4BD6A)),
   DeckTier.c: TierStyle('C', Color(0xFF8CC06A)),
   DeckTier.d: TierStyle('D', Color(0xFF5DB3A0)),
-  DeckTier.rogue: TierStyle('Rogue/Local', Color(0xFF8A86D6)),
+  DeckTier.f: TierStyle('F', Color(0xFF8A86D6)),
   DeckTier.few: TierStyle('Pocos datos', Color(0xFF757575)),
 };
 

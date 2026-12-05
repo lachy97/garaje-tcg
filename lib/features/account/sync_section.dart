@@ -70,7 +70,7 @@ class _SyncSectionState extends ConsumerState<SyncSection> {
                 : s.download
                     ? [
                         'Ranking, tier list, tus torneos y tu ficha llegan del servidor '
-                            'cada 30 s cuando hay internet (con VPN si hace falta). Sin '
+                            'cada 30 s cuando hay internet. Sin '
                             'conexión ves lo último que bajó.',
                         if (last != null) 'Última actualización: $last (${s.lastSent} fila(s)).',
                       ].join('\n')

@@ -13,6 +13,7 @@ import '../../domain/tournament_report.dart';
 import '../providers.dart';
 import '../report/report_export.dart';
 import '../report/report_widgets.dart';
+import '../../../../app/widgets/app_tab_bar.dart';
 
 /// Resumen de un torneo terminado (es lo que se ve al abrirlo), en tres
 /// pestañas con icono: Participantes (puesto, mazo, récord, win % y puntos
@@ -86,17 +87,11 @@ class SummaryTab extends ConsumerWidget {
             length: 3,
             child: Column(
               children: [
-                TabBar(
-                  labelColor: AppColors.neon,
-                  unselectedLabelColor: AppColors.textSecondary,
-                  indicatorColor: AppColors.neon,
-                  dividerColor: AppColors.outlineVariant,
-                  tabs: const [
-                    Tab(text: 'Participantes'),
-                    Tab(text: 'Mazos'),
-                    Tab(text: 'Listas'),
-                  ],
-                ),
+                const AppTabBar(divider: true, tabs: [
+                  AppTab(Icons.groups_outlined, 'Participantes'),
+                  AppTab(Icons.pie_chart_outline, 'Mazos'),
+                  AppTab(Icons.style_outlined, 'Listas'),
+                ]),
                 Expanded(
                   child: TabBarView(
                     children: [
