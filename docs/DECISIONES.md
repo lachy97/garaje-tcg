@@ -823,3 +823,9 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - En la web (y en el ordenador) la fila de rondas (Ronda 1… Top 16, Top 8, Semifinal, Final) no se podía desplazar: Flutter solo deja arrastrar con el dedo, no con el ratón ni el trackpad, así que las rondas de la derecha quedaban ocultas.
 - Arreglo para toda la app (`_DragEverywhere` en `app.dart`): se arrastra con cualquier puntero, también en las pestañas, las tablas anchas y la matriz de enfrentamientos.
 - La fila de rondas lleva además una barra de desplazamiento visible, para que se note que hay más a la derecha.
+
+## Cartas de Edison que faltaban (05/12) — app 0.4.4 (16)
+- **XX-Saber Gottoms no salía**: la base de cartas se genera con el API de YGOPRODeck (`format=edison`) y a esa carta le falta la etiqueta "Edison" en el API, aunque es legal (Ancient Prophecy, 2009; no está en la lista de marzo de 2010; los mazos X-Saber de Edison la usan).
+- Revisadas todas las cartas de la TCG anteriores a marzo de 2010 que el API no devuelve (60). Se añaden las 15 que salieron en sobres, Duelist Packs, tins o promos legales: Chain Material, Discord, Froggy Forcefield, Gladiator Beast's Battle Manica, Ido the Supreme Magical Force, Metabo Globster, Mutant Mindmaster, Psychic Tuning, Scrubbed Raid, Shiba-Warrior Taro, Synchro Control, The Wicked Avatar, The Wicked Eraser, Tuner's Scheme y XX-Saber Gottoms (todas a 3). No se añaden las de Hidden Arsenal 2 / Duel Terminal (Ally of Justice, Genex, Worm, Flamvell, X-Saber Wayne/Pashuul/Palomuro…, fuera del pool de Edison), las de premio (WCS/WCPS) ni Tyler the Great Warrior.
+- `assets/cards/edison_cards.json` ya las incluye (3675 cartas). Para el futuro, `tools/cards/extra_edison.txt` + `build_card_db.py` las añaden al regenerar la base.
+- **Imágenes**: el servidor de cartas (repositorio público `garaje-tcg-cartas`) aún no tiene las de estas 15; hasta volver a ejecutar su workflow, salen con su nombre en las listas.

@@ -1,7 +1,7 @@
 # Workflow del repositorio PÚBLICO de imágenes de cartas (garaje-tcg-cartas).
 #
 # Va en ese repositorio como .github/workflows/cartas.yml, junto con
-# build_card_db.py y banlist_edison.txt en la raíz (ver tools/cards/LEEME.md).
+# build_card_db.py, banlist_edison.txt y extra_edison.txt en la raíz (ver tools/cards/LEEME.md).
 #
 # Qué hace (pestaña Actions → "Cartas Edison" → Run workflow):
 #   1. Baja de YGOPRODeck las cartas de Edison Format y sus imágenes

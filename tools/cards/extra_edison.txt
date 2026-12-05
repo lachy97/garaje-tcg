@@ -1,0 +1,23 @@
+# Cartas legales en Edison Format que el API de YGOPRODeck no devuelve con
+# format=edison (le falta la etiqueta "Edison"). Revisado el 05/12/2026: salen
+# en sobres o promos anteriores a marzo de 2010 (LOB…ABPF, Duelist Packs,
+# tins y promos) y no están en la lista de marzo de 2010. No se añaden las de
+# Hidden Arsenal 2 ni Duel Terminal (fuera del pool de Edison) ni las cartas
+# de premio (WCS/WCPS) o especiales (Tyler the Great Warrior).
+# Una carta por línea, con su nombre exacto en inglés. Van con 3 copias salvo
+# que banlist_edison.txt diga otra cosa.
+Chain Material
+Discord
+Froggy Forcefield
+Gladiator Beast's Battle Manica
+Ido the Supreme Magical Force
+Metabo Globster
+Mutant Mindmaster
+Psychic Tuning
+Scrubbed Raid
+Shiba-Warrior Taro
+Synchro Control
+The Wicked Avatar
+The Wicked Eraser
+Tuner's Scheme
+XX-Saber Gottoms

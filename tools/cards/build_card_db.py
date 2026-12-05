@@ -46,6 +46,7 @@ UA = "GarageTCG-cardbuilder/1.0 (+https://github.com/lachy97/garaje-tcg)"
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_JSON = ROOT / "assets" / "cards" / "edison_cards.json"
 OVERRIDES = pathlib.Path(__file__).resolve().parent / "banlist_edison.txt"
+EXTRAS = pathlib.Path(__file__).resolve().parent / "extra_edison.txt"
 
 # Tipos que no van en un mazo.
 SKIP_FRAMES = {"token", "skill"}
@@ -88,6 +89,30 @@ def load_overrides() -> dict[str, int]:
             sys.exit(f"Línea inválida en {OVERRIDES.name}: {raw!r}")
         result[norm(name)] = int(head)
     return result
+
+
+def load_extras() -> list[str]:
+    """Nombres de extra_edison.txt: legales en Edison pero sin la etiqueta
+    del API (p. ej. XX-Saber Gottoms)."""
+    if not EXTRAS.exists():
+        return []
+    return [l.strip() for l in EXTRAS.read_text(encoding="utf-8").splitlines()
+            if l.strip() and not l.strip().startswith("#")]
+
+
+def fetch_extras(raw: list[dict]) -> list[dict]:
+    """Añade a [raw] las cartas de extra_edison.txt que el API no trajo."""
+    have = {norm(c["name"]) for c in raw}
+    names = [n for n in load_extras() if norm(n) not in have]
+    if not names:
+        return raw
+    found = fetch_json(API + "?" + urllib.parse.urlencode({"name": "|".join(names)}))["data"]
+    got = {norm(c["name"]) for c in found}
+    for n in names:
+        if norm(n) not in got:
+            print(f"AVISO: '{n}' de {EXTRAS.name} no existe en el API", file=sys.stderr)
+    print(f"Añadidas {len(found)} cartas de {EXTRAS.name}")
+    return raw + found
 
 
 def build_cards(raw: list[dict]) -> tuple[list[dict], bool]:
@@ -222,6 +247,7 @@ def main() -> None:
 
     print("Descargando cartas de Edison Format de YGOPRODeck…")
     raw = fetch_json(API + "?" + urllib.parse.urlencode({"format": "edison"}))["data"]
+    raw = fetch_extras(raw)
     cards, api_has_ban = build_cards(raw)
     if not api_has_ban:
         print("AVISO: el API no devolvió la banlist de Edison (ban_edison). "
@@ -231,7 +257,7 @@ def main() -> None:
         sys.exit(f"Muy pocas cartas ({len(cards)}): algo falló, no se escribe nada.")
 
     version = dt.date.today().isoformat()
-    out = {"version": version, "source": "YGOPRODeck format=edison", "count": len(cards), "cards": cards}
+    out = {"version": version, "source": "YGOPRODeck format=edison + extra_edison.txt", "count": len(cards), "cards": cards}
     args.json.parent.mkdir(parents=True, exist_ok=True)
     args.json.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     limited = sum(1 for c in cards if c["l"] < 3)

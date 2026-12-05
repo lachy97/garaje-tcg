@@ -16,6 +16,7 @@ En el repositorio nuevo → **Add file → Upload files** → arrastra desde
 `tools/cards/` de la app:
 - `build_card_db.py`
 - `banlist_edison.txt`
+- `extra_edison.txt` (cartas legales que el API no marca como Edison)
 
 → **Commit changes**.
 
@@ -46,3 +47,10 @@ Luego `git add -A`, `git commit`, `git push` como siempre.
 
 ## Actualizar (si cambia algo en YGOPRODeck)
 Vuelve a ejecutar el workflow (paso 5) y repite el paso 7.
+
+## Cartas que faltan
+Si una carta legal en Edison no sale en la app (p. ej. XX-Saber Gottoms), es
+que el API de YGOPRODeck no la devuelve con `format=edison`. Añade su nombre
+exacto en inglés a `extra_edison.txt`, súbelo al repositorio `garaje-tcg-cartas`
+(reemplazando el anterior, junto con `build_card_db.py` si cambió) y repite los
+pasos 5 y 7: así se bajan también sus imágenes.
