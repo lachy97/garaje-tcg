@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 
 import '../../../core/utils/app_paths.dart';
 import '../domain/card_db.dart';
@@ -97,6 +98,24 @@ class CardImageStore {
     return null;
   }
 
+  /// Bytes de la imagen de una carta, en Android (guardada o descargada) y en
+  /// la web (del servidor de cartas, sin guardarla: la caché es la del
+  /// navegador). null si no se pudo.
+  Future<Uint8List?> bytes(int id, CardImageSize size) async {
+    if (kIsWeb) {
+      for (final h in hosts) {
+        try {
+          final r = await http.get(Uri.parse('$h/${size.dir}/$id.jpg')).timeout(timeout);
+          final b = r.bodyBytes;
+          if (r.statusCode == 200 && b.length > 4 && b[0] == 0xFF && b[1] == 0xD8) return b;
+        } catch (_) {}
+      }
+      return null;
+    }
+    final f = await get(id, size);
+    return f?.readAsBytes();
+  }
+
   /// Descarga una URL y comprueba que sea una imagen JPEG (no una página de
   /// error de un portal cautivo o de un proxy).
   Future<Uint8List> _fetch(String url) async {
@@ -158,7 +177,8 @@ class CardImageStore {
 }
 
 final cardImageStoreProvider = Provider<CardImageStore>((ref) {
-  final docs = AppPaths.documents ?? Directory.systemTemp.path;
+  // En la web no hay carpetas: solo se usa [CardImageStore.bytes].
+  final docs = kIsWeb ? '' : (AppPaths.documents ?? Directory.systemTemp.path);
   return CardImageStore(root: Directory('$docs/card_images'));
 });
 

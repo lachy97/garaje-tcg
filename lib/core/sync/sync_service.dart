@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:drift/drift.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -125,7 +124,9 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
     final role = session?.account.role;
     // Visitante (sin sesión) y jugadores: solo bajan.
     // En la web (iPhone) todos bajan: los torneos se llevan desde Android.
-    final download = kIsWeb || (role != AppRole.admin && role != AppRole.organizer);
+    // Suben (llevan torneos) el administrador y los organizadores, también
+    // desde la web (0.4.2); el resto baja.
+    final download = role != AppRole.admin && role != AppRole.organizer;
 
     _timer = Timer.periodic(interval, (_) => sync(force: false));
     WidgetsBinding.instance.addObserver(this);
@@ -277,10 +278,16 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
       await _applyPlay(session, api);
       // Correcciones puntuales de datos (una sola vez, se suben con el resto).
       await applyDataFixes(_db);
-      // Primera vez que esta cuenta sube desde este teléfono: todo.
+      // Primera vez que esta cuenta sube desde este teléfono: todo. Salvo si
+      // lo que hay aquí vino del servidor (el teléfono o la web ya bajaba
+      // datos con esta cuenta, p. ej. antes de que la web pudiera llevar
+      // torneos o antes de pasar a organizador): eso ya está en el servidor
+      // y subirlo de nuevo pisaría datos más nuevos o incompletos (lo que no
+      // se le envía, como el cover de torneos ajenos).
       const key = 'all_enqueued_for';
       if (await _state(key) != session.account.id) {
-        await enqueueAllRows(_db);
+        final pulled = await _state('pull_seq:${session.account.id}');
+        if (pulled == null) await enqueueAllRows(_db);
         await _setState(key, session.account.id);
       }
       while (true) {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -24,7 +25,7 @@ class DeviceIdentity {
     HttpAuthApi.deviceId = id;
     // Nombre corto para reconocerlo: "Teléfono 3F2A".
     final hex = id.replaceAll('-', '');
-    HttpAuthApi.deviceName = 'Teléfono ${hex.substring(hex.length - 4).toUpperCase()}';
+    HttpAuthApi.deviceName = '${kIsWeb ? 'Web' : 'Teléfono'} ${hex.substring(hex.length - 4).toUpperCase()}';
   }
 }
 

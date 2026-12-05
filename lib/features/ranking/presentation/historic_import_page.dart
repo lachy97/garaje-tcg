@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -29,11 +28,6 @@ class _HistoricImportPageState extends ConsumerState<HistoricImportPage> {
   bool _busy = false;
 
   Future<void> _import(Map<String, String?> targets) async {
-    // La web solo baja datos: se importa desde la app de Android (la sube).
-    if (kIsWeb) {
-      showMessage(context, 'Impórtalo desde la app de Android: la web no sube datos.', error: true);
-      return;
-    }
     final news = targets.values.where((v) => v == null).length;
     final ok = await confirmDialog(
       context,

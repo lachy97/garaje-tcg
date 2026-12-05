@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../app/theme.dart';
+import '../platform/browser_notify.dart' if (dart.library.js_interop) '../platform/browser_notify_web.dart';
 import '../../features/tournaments/presentation/my_table.dart';
 import '../auth/account.dart';
 import '../auth/auth_providers.dart';
@@ -98,9 +99,13 @@ class AppNotifier {
     if (p != null) open(p);
   }
 
-  /// Android 13+: pide permiso para mostrar avisos (una vez).
+  /// Android 13+: pide permiso para mostrar avisos (una vez). En la web, el
+  /// permiso del navegador.
   static Future<void> requestPermission() async {
-    if (kIsWeb) return;
+    if (kIsWeb) {
+      await BrowserNotify.request();
+      return;
+    }
     await init();
     try {
       await _plugin
@@ -130,6 +135,12 @@ class AppNotifier {
     String? route,
     List<(String, String)> actions = const [],
   }) async {
+    // Versión web: aviso del navegador; al tocarlo se abre su pantalla (los
+    // botones Aceptar/Rechazar no existen ahí: se hace desde la solicitud).
+    if (kIsWeb) {
+      BrowserNotify.show(key, title, body, onClick: () => _handle(route));
+      return;
+    }
     await init();
     if (!_ready) return;
     try {

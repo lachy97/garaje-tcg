@@ -238,8 +238,7 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               const AccountSection(),
               const SectionLabel('Sincronización'),
               const SyncSection(),
-              // Versión web: sin avisos del sistema.
-              if (!kIsWeb) ...[
+              // Avisos: en el teléfono y, en la web, los del navegador.
               const SectionLabel('Avisos'),
               NeonCard(
                 padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
@@ -247,15 +246,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
                   contentPadding: EdgeInsets.zero,
                   value: ref.watch(notifyEnabledProvider),
                   onChanged: (v) => ref.read(notifyEnabledProvider.notifier).set(v),
-                  title: const Text('Avisos en el teléfono'),
+                  title: Text(kIsWeb ? 'Avisos del navegador' : 'Avisos en el teléfono'),
                   subtitle: Text(
-                    'Ronda nueva y tu mesa, quedan 5 minutos, tu rival reportó, inscripciones, '
-                    'llamadas al árbitro. Llegan mientras la app está abierta o recién cerrada '
-                    '(sin servicios de Google).',
+                    kIsWeb
+                        ? 'Ronda nueva y tu mesa, quedan 5 minutos, tu rival reportó, inscripciones, '
+                            'llamadas al árbitro. Salen mientras la web está abierta (también en otra '
+                            'pestaña). Al activarlo, el navegador pide permiso. En iPhone, solo con la '
+                            'web añadida a la pantalla de inicio.'
+                        : 'Ronda nueva y tu mesa, quedan 5 minutos, tu rival reportó, inscripciones, '
+                            'llamadas al árbitro. Llegan mientras la app está abierta o recién cerrada '
+                            '(sin servicios de Google).',
                     style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                   ),
                 ),
               ),
+              // El servicio "Torneo en curso" solo existe en Android.
+              if (!kIsWeb) ...[
               NeonCard(
                 padding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
                 child: SwitchListTile(

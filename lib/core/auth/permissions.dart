@@ -51,8 +51,8 @@ class Permissions {
   /// Entró sin cuenta (solo consulta).
   final bool visitor;
 
-  /// Versión web (iPhone): se consulta, se juega y se arbitra, pero los
-  /// torneos se llevan desde la app de Android.
+  /// Versión web. Desde la 0.4.2 hace lo mismo que la app de Android (también
+  /// llevar torneos); solo faltan las copias .gtcg (archivos del teléfono).
   final bool webReadOnly;
 
   bool get isAdmin => local || role == AppRole.admin;
@@ -67,7 +67,7 @@ class Permissions {
 
   /// Editar fichas de jugador (también la propia): administrador y
   /// organizadores.
-  bool get canEditPlayers => !webReadOnly && (isAdmin || _organizer);
+  bool get canEditPlayers => isAdmin || _organizer;
 
   /// Editar los datos de una ficha (apodo, nombre, teléfono, Konami ID; no
   /// resultados ni estadísticas): la propia, y el administrador y los
@@ -103,7 +103,7 @@ class Permissions {
   bool get canSeeDeckStats => true;
 
   /// Crear torneos y llevar los propios.
-  bool get canCreateTournaments => !webReadOnly && (isAdmin || _organizer);
+  bool get canCreateTournaments => isAdmin || _organizer;
 
   /// Ver un torneo: el administrador todos; el organizador los suyos; el
   /// juez aquellos donde lo añadieron; el jugador aquellos donde está (o
@@ -117,7 +117,7 @@ class Permissions {
 
   /// Configurar el torneo (inscripción, rondas, cerrar…): su organizador.
   bool canManageTournament({required bool isOwner}) =>
-      !webReadOnly && (isAdmin || (_organizer && isOwner));
+      isAdmin || (_organizer && isOwner);
 
   /// Reportar resultados y poner penalizaciones: el organizador del torneo y
   /// sus jueces.
@@ -128,7 +128,8 @@ class Permissions {
   /// de su torneo (ve el nombre, no la ficha).
   bool canSearchPlayersToEnroll({required bool isOwner}) => canManageTournament(isOwner: isOwner);
 
-  /// Copias .gtcg: el administrador y los organizadores.
+  /// Copias .gtcg: el administrador y los organizadores (en Android: en la
+  /// web no hay archivos del teléfono).
   bool get canBackup => !webReadOnly && (isAdmin || role == AppRole.organizer);
 
   /// Cuentas: el administrador todas (y sus roles); el organizador las de su

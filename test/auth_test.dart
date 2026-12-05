@@ -220,9 +220,10 @@ void main() {
       expect(juez.canManageTournament(isOwner: false), isFalse);
     });
 
-    test('versión web: el organizador consulta y arbitra, no lleva torneos', () {
+    test('versión web: el organizador lleva torneos como en Android (sin copias .gtcg)', () {
       const p = Permissions(role: AppRole.organizer, webReadOnly: true);
-      expect(p.canCreateTournaments || p.canManageTournament(isOwner: true) || p.canEditPlayers || p.canBackup, isFalse);
+      expect(p.canCreateTournaments && p.canManageTournament(isOwner: true) && p.canEditPlayers, isTrue);
+      expect(p.canBackup, isFalse);
       expect(p.canSeeAllPlayers && p.canSeeDeckStats, isTrue);
       expect(p.canReportResults(isOwner: false, isJudge: true), isTrue);
     });
@@ -240,7 +241,7 @@ void main() {
       const org = Permissions(role: AppRole.organizer);
       expect(org.canEditPlayerData('otro') && !org.editsPlayersOnServer, isTrue);
       const web = Permissions(role: AppRole.organizer, webReadOnly: true);
-      expect(web.canEditPlayerData('otro') && web.editsPlayersOnServer, isTrue);
+      expect(web.canEditPlayerData('otro') && !web.editsPlayersOnServer, isTrue);
       expect(const Permissions.visitor().canEditPlayerData('x'), isFalse);
     });
 
@@ -251,7 +252,7 @@ void main() {
       const org = Permissions(role: AppRole.organizer);
       expect(org.canEditDeckList('otro') && org.savesDeckListsLocally, isTrue);
       const web = Permissions(role: AppRole.admin, webReadOnly: true);
-      expect(web.canEditDeckList('otro') && !web.savesDeckListsLocally, isTrue);
+      expect(web.canEditDeckList('otro') && web.savesDeckListsLocally, isTrue);
       expect(const Permissions.visitor().canEditDeckList('x'), isFalse);
     });
   });

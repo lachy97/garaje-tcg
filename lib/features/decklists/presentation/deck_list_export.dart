@@ -1,10 +1,10 @@
-import 'dart:io';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../app/export/export_models.dart';
@@ -20,9 +20,9 @@ import 'deck_list_editor_page.dart' show DeckListTarget;
 // ───────────────────────── Color de fondo ─────────────────────────
 
 /// Color medio de una imagen (muestreando píxeles).
-Future<Color?> averageColor(File file) async {
+Future<Color?> averageColor(Uint8List bytes) async {
   try {
-    final codec = await ui.instantiateImageCodec(await file.readAsBytes(), targetWidth: 64);
+    final codec = await ui.instantiateImageCodec(bytes, targetWidth: 64);
     final frame = await codec.getNextFrame();
     final img = frame.image;
     codec.dispose();
@@ -152,9 +152,11 @@ class DeckListArt {
   final DeckListTarget target;
   final DeckCards cards;
   final CardDb db;
-  final Map<int, File> small;
+  /// Imágenes (JPEG) de las cartas y de la ilustración principal: en memoria,
+  /// igual en Android y en la web.
+  final Map<int, Uint8List> small;
   final YgoCard? featured;
-  final File? featuredArt;
+  final Uint8List? featuredArt;
 
   /// Color acorde con la ilustración principal (mismo tono, oscuro).
   final Color tone;
@@ -193,7 +195,7 @@ Future<void> shareDeckLists(
       return;
     }
     final wide = option == DeckListShare.wide;
-    final files = <File>[];
+    final files = <XFile>[];
     var missing = 0;
     for (var i = 0; i < lists.length; i++) {
       if (!context.mounted) return;
@@ -207,7 +209,9 @@ Future<void> shareDeckLists(
         final (spec, faltan) = await _deckListSpec(lists[i], db: db, store: store, wide: wide);
         missing += faltan;
         if (!context.mounted) return null;
-        return renderExportImage(context, spec);
+        // En memoria (también en la web, que no tiene carpetas).
+        final r = await renderExportBytes(context, spec);
+        return r == null ? null : XFile.fromData(r.$1, mimeType: 'image/png', name: r.$2);
       });
       if (file != null) files.add(file);
     }
@@ -217,10 +221,7 @@ Future<void> shareDeckLists(
           error: true);
     }
     await SharePlus.instance.share(ShareParams(
-      files: [
-        for (final f in files)
-          XFile(f.path, mimeType: 'image/png', name: f.uri.pathSegments.last),
-      ],
+      files: files,
       text: lists.length == 1
           ? _shareText(lists.first.target)
           : 'Listas del Top ${lists.length} · ${lists.first.target.tournamentName}',
@@ -233,16 +234,13 @@ Future<void> shareDeckLists(
 }
 
 Future<void> _shareYdk(List<DeckListEntry> lists) async {
-  final dir = await getTemporaryDirectory();
   final files = <XFile>[];
   for (final l in lists) {
     final t = l.target;
     final name = '${t.position == null ? '' : '${t.position}_'}'
             '${t.playerName}_${t.deckName ?? 'mazo'}'
         .replaceAll(RegExp(r'[^A-Za-z0-9_\-]+'), '_');
-    final file = File('${dir.path}/$name.ydk');
-    await file.writeAsString(l.cards.toYdk(), flush: true);
-    files.add(XFile(file.path, mimeType: 'text/plain', name: '$name.ydk'));
+    files.add(XFile.fromData(utf8.encode(l.cards.toYdk()), mimeType: 'text/plain', name: '$name.ydk'));
   }
   await SharePlus.instance.share(ShareParams(
     files: files,
@@ -263,11 +261,11 @@ Future<(ExportSpec<int>, int)> _deckListSpec(
   final (:target, :cards, :featured) = entry;
   // 1) Imágenes de todas las cartas (se descargan las que falten).
   final ids = {...cards.main, ...cards.extra, ...cards.side};
-  final small = <int, File>{};
+  final small = <int, Uint8List>{};
   var missing = 0;
   await Future.wait([
     for (final id in ids)
-      store.get(id, CardImageSize.small).then((f) {
+      store.bytes(id, CardImageSize.small).then((f) {
         if (f == null) {
           missing++;
         } else {
@@ -277,7 +275,7 @@ Future<(ExportSpec<int>, int)> _deckListSpec(
   ]);
   // 2) Ilustración principal y su color.
   final mainId = featured ?? _fallbackFeatured(cards, db);
-  final featuredArt = mainId == null ? null : await store.get(mainId, CardImageSize.art);
+  final featuredArt = mainId == null ? null : await store.bytes(mainId, CardImageSize.art);
   final dominant = featuredArt == null ? null : await averageColor(featuredArt);
 
   final data = DeckListArt(
@@ -303,8 +301,8 @@ Future<(ExportSpec<int>, int)> _deckListSpec(
           '${_fileSafe(target.tournamentName)}',
       shareText: _shareText(target),
       preload: [
-        for (final f in small.values) FileImage(f),
-        if (featuredArt != null) FileImage(featuredArt),
+        for (final f in small.values) MemoryImage(f),
+        if (featuredArt != null) MemoryImage(featuredArt),
       ],
     ),
     missing,
@@ -367,16 +365,16 @@ class EdgeFade extends StatelessWidget {
 }
 
 /// Ilustración que llena su espacio (recortada, sin deformar).
-Widget _artFill(File? file) => file == null
+Widget _artFill(Uint8List? bytes) => bytes == null
     ? const SizedBox.expand()
-    : Image.file(file, fit: BoxFit.cover, filterQuality: FilterQuality.high);
+    : Image.memory(bytes, fit: BoxFit.cover, filterQuality: FilterQuality.high, gaplessPlayback: true);
 
 /// Imagen pequeña de una carta (o su nombre si no se pudo descargar).
 class _CardTile extends StatelessWidget {
   const _CardTile({required this.card, required this.file, required this.width});
 
   final YgoCard card;
-  final File? file;
+  final Uint8List? file;
   final double width;
 
   @override
@@ -387,7 +385,7 @@ class _CardTile extends StatelessWidget {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(width * 0.04),
         child: file != null
-            ? Image.file(file!, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
+            ? Image.memory(file!, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true)
             : Container(
                 color: AppColors.surfaceHigh,
                 padding: const EdgeInsets.all(3),
