@@ -72,26 +72,28 @@ class _PlayerProfilePageState extends ConsumerState<PlayerProfilePage> {
         return DefaultTabController(
           length: 3,
           child: Scaffold(
-            appBar: AppBar(
-              title: NameTitle(p.nickname),
-              actions: [
-                // Datos de la ficha (no resultados): la propia, y los
-                // organizadores y el administrador cualquiera.
+            appBar: () {
+              // Datos de la ficha (no resultados): la propia, y los
+              // organizadores y el administrador cualquiera.
+              final edit = [
                 if (perms.canEditPlayerData(playerId))
                   IconButton(
                     tooltip: 'Editar datos',
                     icon: const Icon(Icons.edit_outlined),
                     onPressed: () => showPlayerForm(context, ref, player: p),
                   ),
-                // Como pestaña "Mi perfil": la barra fija de siempre.
-                if (widget.home) const HomeActions(),
-              ],
-              bottom: const AppTabBar(tabs: [
+              ];
+              const tabs = AppTabBar(tabs: [
                 AppTab(Icons.person_outline, 'Resumen'),
                 AppTab(Icons.people_alt_outlined, 'Rivales'),
                 AppTab(Icons.history, 'Historial'),
-              ]),
-            ),
+              ]);
+              // Como pestaña "Mi perfil": editar a la izquierda y la barra
+              // fija a la derecha (el nombre queda centrado).
+              return widget.home
+                  ? homeAppBar(ref, title: NameTitle(p.nickname), left: edit, bottom: tabs)
+                  : AppBar(title: NameTitle(p.nickname), actions: edit, bottom: tabs);
+            }(),
             body: AsyncView(
               value: profile,
               builder: (all) {

@@ -43,7 +43,7 @@ class _PlayersPageState extends ConsumerState<PlayersPage> {
       final mine = perms.playerId;
       if (mine != null) return PlayerProfilePage(playerId: mine, home: true);
       return Scaffold(
-        appBar: AppBar(title: const Text('MI PERFIL'), actions: const [HomeActions()]),
+        appBar: homeAppBar(ref, title: const Text('MI PERFIL')),
         body: perms.visitor
             ? const EmptyState(
                 icon: Icons.person_outline,
@@ -64,9 +64,10 @@ class _PlayersPageState extends ConsumerState<PlayersPage> {
     final total = ref.watch(playersProvider('')).value?.length;
     final found = players.value?.length;
     return Scaffold(
-      appBar: AppBar(
+      appBar: homeAppBar(
+        ref,
         title: const Text('JUGADORES'),
-        actions: [
+        left: [
           // El perfil propio (organizadores y administración con ficha).
           if (perms.playerId != null)
             IconButton(
@@ -74,7 +75,6 @@ class _PlayersPageState extends ConsumerState<PlayersPage> {
               icon: const Icon(Icons.account_circle_outlined),
               onPressed: () => context.push('/jugadores/${perms.playerId}'),
             ),
-          const HomeActions(),
         ],
       ),
       body: Column(

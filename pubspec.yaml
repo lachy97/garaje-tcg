@@ -1,7 +1,7 @@
 name: garaje_tcg
 description: Gestión offline de torneos TCG para la comunidad Garage TCG.
 publish_to: 'none'
-version: 0.4.4+16
+version: 0.4.5+17
 
 environment:
   sdk: ^3.8.0
@@ -48,6 +48,8 @@ dependencies:
   flutter_local_notifications: ^19.0.0
   # Aviso fijo "Torneo en curso": mantiene la app activa minimizada
   flutter_foreground_task: ^9.2.0
+  # Botón de voz de la calculadora (sonido propio en assets/sounds)
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -69,6 +71,8 @@ flutter:
     - assets/export/
     # Base de cartas de Edison Format (tools/cards/build_card_db.py)
     - assets/cards/
+    # Sonido del botón de voz de la calculadora (grabación propia)
+    - assets/sounds/
   # Fuente única de toda la app (Inter, licencia OFL, recortada a caracteres latinos)
   fonts:
     - family: Inter

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/tournaments/domain/models.dart';
+import '../../core/utils/search.dart';
 import '../theme.dart';
 
 /// Pinta un AsyncValue con estados de carga y error coherentes.
@@ -89,34 +90,113 @@ class NameTitle extends StatelessWidget {
   }
 }
 
-/// Filtro desplegable "Jugador: Todos ▾" (opciones id → nombre).
-class FilterDropdown extends StatelessWidget {
+/// Alto de los campos de filtro (buscador y desplegables): el mismo en toda
+/// la app.
+const kFilterHeight = 48.0;
+
+/// Filtro desplegable con borde, del mismo alto y estilo que los buscadores
+/// ([kFilterHeight]): se puede escribir para buscar (sin tildes) o elegir de
+/// la lista; la X lo quita. [options]: id → nombre. Sin elegir muestra
+/// [label] (p. ej. "Jugador").
+class FilterDropdown extends StatefulWidget {
   const FilterDropdown({
     super.key,
     required this.label,
     required this.value,
     required this.options,
     required this.onChanged,
+    this.icon,
   });
 
   final String label;
   final String? value;
   final Map<String, String> options;
   final ValueChanged<String?> onChanged;
+  final IconData? icon;
+
+  @override
+  State<FilterDropdown> createState() => _FilterDropdownState();
+}
+
+class _FilterDropdownState extends State<FilterDropdown> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final sorted = options.entries.toList()..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
-    return DropdownButton<String?>(
-      value: options.containsKey(value) ? value : null,
-      hint: Text('$label: todos'),
-      underline: const SizedBox.shrink(),
-      borderRadius: BorderRadius.circular(12),
-      items: [
-        DropdownMenuItem(value: null, child: Text('$label: todos')),
-        for (final e in sorted) DropdownMenuItem(value: e.key, child: Text('$label: ${e.value}')),
-      ],
-      onChanged: onChanged,
+    final sorted = widget.options.entries.toList()
+      ..sort((a, b) => a.value.toLowerCase().compareTo(b.value.toLowerCase()));
+    final value = widget.options.containsKey(widget.value) ? widget.value : null;
+    final selectedLabel = value == null ? null : widget.options[value];
+    return LayoutBuilder(
+      builder: (context, c) => DropdownMenu<String?>(
+        // Se reconstruye si lo elegido deja de existir.
+        key: ValueKey(value),
+        controller: _text,
+        initialSelection: value,
+        width: c.maxWidth,
+        menuHeight: 320,
+        hintText: widget.label,
+        enableFilter: true,
+        requestFocusOnTap: true,
+        leadingIcon: widget.icon == null ? null : Icon(widget.icon),
+        filterCallback: (entries, filter) {
+          // Al abrir con algo elegido se ven todas las opciones.
+          if (filter.isEmpty || filter == (selectedLabel ?? '')) return entries;
+          return [for (final e in entries) if (matchesSearch(filter, [e.label])) e];
+        },
+        trailingIcon: value == null
+            ? null
+            : IconButton(
+                tooltip: 'Quitar filtro',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () {
+                  _text.clear();
+                  widget.onChanged(null);
+                },
+              ),
+        inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+              constraints: BoxConstraints.tightFor(height: kFilterHeight),
+            ),
+        dropdownMenuEntries: [
+          for (final e in sorted) DropdownMenuEntry<String?>(value: e.key, label: e.value),
+        ],
+        onSelected: widget.onChanged,
+      ),
+    );
+  }
+}
+
+/// Buscador con borde del mismo alto que [FilterDropdown].
+class FilterSearchField extends StatelessWidget {
+  const FilterSearchField({super.key, required this.hint, required this.onChanged});
+
+  final String hint;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: kFilterHeight,
+      child: TextField(
+        expands: true,
+        maxLines: null,
+        textAlignVertical: TextAlignVertical.center,
+        decoration: InputDecoration(
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          prefixIcon: const Icon(Icons.search),
+          hintText: hint,
+        ),
+        onChanged: onChanged,
+      ),
     );
   }
 }

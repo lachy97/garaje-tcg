@@ -100,10 +100,12 @@ class _DecksPageState extends ConsumerState<DecksPage> with SingleTickerProvider
     final canShareTier = tab == 1 && current != null && decks != null && decks.isNotEmpty;
 
     return Scaffold(
-      appBar: AppBar(
+      // Compartir a la izquierda y los botones fijos a la derecha, con el
+      // mismo ancho: "DATOS" queda centrado.
+      appBar: homeAppBar(
+        ref,
         title: const Text('DATOS'),
-        actions: [
-          HomeActions(leading: [
+        left: [
             if (_exporting)
               const Padding(
                 padding: EdgeInsets.all(14),
@@ -117,7 +119,6 @@ class _DecksPageState extends ConsumerState<DecksPage> with SingleTickerProvider
                     ? _run(() => exportRankingImage(context, season: _all ? null : current, rows: rows!))
                     : _shareTier(current, decks!),
               ),
-          ]),
         ],
         bottom: AppTabBar(controller: _tabs, tabs: const [
           AppTab(Icons.leaderboard_outlined, 'Ranking'),

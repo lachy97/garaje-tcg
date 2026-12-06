@@ -107,23 +107,20 @@ class _RankingViewState extends ConsumerState<RankingView> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     Expanded(
-                      child: TextField(
-                        decoration: const InputDecoration(
-                          isDense: true,
-                          prefixIcon: Icon(Icons.search),
-                          hintText: 'Jugador',
-                        ),
+                      child: FilterSearchField(
+                        hint: 'Jugador',
                         onChanged: (v) => setState(() => _query = v.trim().toLowerCase()),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: _DeckFilter(
+                      child: FilterDropdown(
+                        label: 'Mazo',
                         value: _deck,
-                        decks: ({
-                          for (final set in decksByPlayer.values) ...set,
-                        }.toList()
-                          ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()))),
+                        options: {
+                          for (final set in decksByPlayer.values)
+                            for (final d in set) d: d,
+                        },
                         onChanged: (v) => setState(() => _deck = v),
                       ),
                     ),
@@ -330,66 +327,3 @@ class _MyPlace extends ConsumerWidget {
 /// Filtro por mazo del ranking: un campo con borde igual que el buscador,
 /// en el que se puede escribir para buscar el mazo (sin tildes) o elegirlo
 /// de la lista.
-class _DeckFilter extends StatefulWidget {
-  const _DeckFilter({required this.value, required this.decks, required this.onChanged});
-
-  final String? value;
-  final List<String> decks;
-  final ValueChanged<String?> onChanged;
-
-  @override
-  State<_DeckFilter> createState() => _DeckFilterState();
-}
-
-class _DeckFilterState extends State<_DeckFilter> {
-  final _text = TextEditingController();
-
-  @override
-  void dispose() {
-    _text.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final value = widget.decks.contains(widget.value) ? widget.value : null;
-    return LayoutBuilder(
-      builder: (context, c) => DropdownMenu<String?>(
-        // Se reconstruye si el mazo elegido deja de existir.
-        key: ValueKey(value),
-        controller: _text,
-        initialSelection: value,
-        width: c.maxWidth,
-        menuHeight: 320,
-        hintText: 'Mazo',
-        enableFilter: true,
-        requestFocusOnTap: true,
-        filterCallback: (entries, filter) {
-          // Al abrir con un mazo elegido se ven todos.
-          if (filter.isEmpty || filter == (value ?? '')) return entries;
-          return [for (final e in entries) if (matchesSearch(filter, [e.label])) e];
-        },
-        trailingIcon: value == null
-            ? null
-            : IconButton(
-                tooltip: 'Todos los mazos',
-                icon: const Icon(Icons.close, size: 18),
-                onPressed: () {
-                  _text.clear();
-                  widget.onChanged(null);
-                },
-              ),
-        // Mismo alto que el buscador.
-        inputDecorationTheme: Theme.of(context).inputDecorationTheme.copyWith(
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              constraints: const BoxConstraints(maxHeight: 48),
-            ),
-        dropdownMenuEntries: [
-          for (final d in widget.decks) DropdownMenuEntry<String?>(value: d, label: d),
-        ],
-        onSelected: widget.onChanged,
-      ),
-    );
-  }
-}

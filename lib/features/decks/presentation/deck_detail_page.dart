@@ -486,36 +486,47 @@ class _GamesListState extends State<_GamesList> {
       padding: const EdgeInsets.only(bottom: 40),
       children: [
         widget.header,
+        // Filtros como en el resto de la app: campos con borde del mismo
+        // alto, a mitades; debajo, el resultado.
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+          child: Row(
             children: [
-              FilterDropdown(
-                label: 'Jugador',
-                value: _player,
-                options: players,
-                onChanged: (v) => setState(() => _player = v),
+              Expanded(
+                child: FilterDropdown(
+                  label: 'Jugador',
+                  value: _player,
+                  options: players,
+                  onChanged: (v) => setState(() => _player = v),
+                ),
               ),
-              FilterDropdown(
-                label: 'Rival',
-                value: _rival,
-                options: rivals,
-                onChanged: (v) => setState(() => _rival = v),
-              ),
-              SegmentedButton<String?>(
-                segments: const [
-                  ButtonSegment(value: null, label: Text('Todas')),
-                  ButtonSegment(value: 'W', label: Text('Victorias')),
-                  ButtonSegment(value: 'L', label: Text('Derrotas')),
-                ],
-                selected: {_result},
-                showSelectedIcon: false,
-                onSelectionChanged: (v) => setState(() => _result = v.first),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilterDropdown(
+                  label: 'Rival',
+                  value: _rival,
+                  options: rivals,
+                  onChanged: (v) => setState(() => _rival = v),
+                ),
               ),
             ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+          child: SizedBox(
+            height: kFilterHeight,
+            width: double.infinity,
+            child: SegmentedButton<String?>(
+              segments: const [
+                ButtonSegment(value: null, label: Text('Todas')),
+                ButtonSegment(value: 'W', label: Text('Victorias')),
+                ButtonSegment(value: 'L', label: Text('Derrotas')),
+              ],
+              selected: {_result},
+              showSelectedIcon: false,
+              onSelectionChanged: (v) => setState(() => _result = v.first),
+            ),
           ),
         ),
         SectionLabel('Partidas (${filtered.length})'),
@@ -671,21 +682,32 @@ class _EntriesState extends ConsumerState<_Entries> {
             widget.header,
             if (all.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-                child: Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+                child: Row(
                   children: [
-                    FilterDropdown(
-                      label: 'Jugador',
-                      value: _player,
-                      options: players,
-                      onChanged: (v) => setState(() => _player = v),
+                    Expanded(
+                      child: FilterDropdown(
+                        label: 'Jugador',
+                        value: _player,
+                        options: players,
+                        onChanged: (v) => setState(() => _player = v),
+                      ),
                     ),
-                    FilterChip(
-                      label: const Text('Solo Top'),
-                      selected: _onlyTop,
-                      onSelected: (v) => setState(() => _onlyTop = v),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      // "Solo Top" con el mismo alto y borde que el filtro.
+                      child: SizedBox(
+                        height: kFilterHeight,
+                        child: SegmentedButton<bool>(
+                          segments: const [
+                            ButtonSegment(value: false, label: Text('Todos')),
+                            ButtonSegment(value: true, label: Text('Solo Top')),
+                          ],
+                          selected: {_onlyTop},
+                          showSelectedIcon: false,
+                          onSelectionChanged: (v) => setState(() => _onlyTop = v.first),
+                        ),
+                      ),
                     ),
                   ],
                 ),

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,6 +64,7 @@ class _DuelPageState extends ConsumerState<DuelPage> {
   @override
   void dispose() {
     _tick?.cancel();
+    _voice.dispose();
     WakelockPlus.disable().catchError((_) {});
     // El resto de la app gira con el teléfono, como siempre.
     SystemChrome.setPreferredOrientations(const []).catchError((_) {});
@@ -211,6 +213,32 @@ class _DuelPageState extends ConsumerState<DuelPage> {
         },
       ),
     );
+  }
+
+  /// Botón redondo sobre la línea central (salir, voz).
+  Widget _centerButton({required String tooltip, required IconData icon, required VoidCallback onPressed}) {
+    return Material(
+      color: _pal.surfaceHigh,
+      shape: CircleBorder(side: BorderSide(color: _pal.outline)),
+      child: IconButton(
+        tooltip: tooltip,
+        visualDensity: VisualDensity.compact,
+        icon: Icon(icon, color: _pal.textSecondary, size: 20),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
+  /// Reproductor del botón de voz (uno para toda la pantalla).
+  final _voice = AudioPlayer();
+
+  Future<void> _playVoice() async {
+    try {
+      await _voice.stop();
+      await _voice.play(AssetSource('sounds/fak.mp3'));
+    } catch (_) {
+      // Sin sonido en este dispositivo: no pasa nada.
+    }
   }
 
   // ───────────── Opciones ─────────────
@@ -370,15 +398,22 @@ class _DuelPageState extends ConsumerState<DuelPage> {
               // atrás): en el centro, sobre la línea entre los dos lados.
               Align(
                 alignment: Alignment.center,
-                child: Material(
-                  color: _pal.surfaceHigh,
-                  shape: CircleBorder(side: BorderSide(color: _pal.outline)),
-                  child: IconButton(
-                    tooltip: 'Salir de la calculadora',
-                    visualDensity: VisualDensity.compact,
-                    icon: Icon(Icons.close, color: _pal.textSecondary, size: 20),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                  ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _centerButton(
+                      tooltip: 'Salir de la calculadora',
+                      icon: Icons.close,
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const SizedBox(width: 10),
+                    // Botón de voz: reproduce el grito de la comunidad.
+                    _centerButton(
+                      tooltip: 'Voz',
+                      icon: Icons.record_voice_over_outlined,
+                      onPressed: _playVoice,
+                    ),
+                  ],
                 ),
               ),
             ],
