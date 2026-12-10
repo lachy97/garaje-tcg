@@ -14,6 +14,7 @@ import '../../../app/widgets/common.dart';
 import '../application/duel_controller.dart';
 import '../domain/duel.dart';
 import '../domain/duel_visuals.dart';
+import '../../tournaments/presentation/my_table.dart' show myTablesProvider, RoundCountdown;
 import 'coin_dice.dart';
 
 /// Colores del tema elegido para la calculadora (se fija al dibujar la
@@ -229,13 +230,33 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     );
   }
 
+  /// Tiempo que queda de la ronda de esta mesa (solo desde Mi mesa, con el
+  /// reloj de la ronda en marcha y sin resultado).
+  Widget? _roundClock() {
+    final setup = widget.setup;
+    final me = setup?.playerId;
+    if (setup == null || me == null) return null;
+    final tables = ref.watch(myTablesProvider(me)).value ?? const [];
+    final i = tables.where((t) => t.matchId == setup.matchId).firstOrNull;
+    if (i == null || i.timerStartedAt == null || i.score != null) return null;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: _pal.surfaceHigh,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: _pal.outline),
+      ),
+      child: RoundCountdown(start: i.timerStartedAt!, minutes: i.roundMinutes, pausedAt: i.timerPausedAt),
+    );
+  }
+
   /// Reproductor del botón de voz (uno para toda la pantalla).
   final _voice = AudioPlayer();
 
-  Future<void> _playVoice() async {
+  Future<void> _playVoice([String asset = 'sounds/fak.mp3']) async {
     try {
       await _voice.stop();
-      await _voice.play(AssetSource('sounds/fak.mp3'));
+      await _voice.play(AssetSource(asset));
     } catch (_) {
       // Sin sonido en este dispositivo: no pasa nada.
     }
@@ -413,6 +434,15 @@ class _DuelPageState extends ConsumerState<DuelPage> {
                       icon: Icons.record_voice_over_outlined,
                       onPressed: _playVoice,
                     ),
+                    const SizedBox(width: 10),
+                    // Grillos (6 s): para el silencio incómodo.
+                    _centerButton(
+                      tooltip: 'Grillos',
+                      icon: Icons.bug_report_outlined,
+                      onPressed: () => _playVoice('sounds/grillo.mp3'),
+                    ),
+                    // Tiempo de la ronda del torneo (desde Mi mesa).
+                    if (_roundClock() case final clock?) ...[const SizedBox(width: 10), clock],
                   ],
                 ),
               ),

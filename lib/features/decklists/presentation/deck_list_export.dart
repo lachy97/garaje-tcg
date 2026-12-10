@@ -196,6 +196,10 @@ Future<void> shareDeckLists(
     }
     final wide = option == DeckListShare.wide;
     final files = <XFile>[];
+    // Nombre de cada archivo (único). XFile.fromData pierde el nombre en
+    // Android y share_plus les ponía a todas uno casi igual: WhatsApp las
+    // tomaba por la misma imagen y mandaba la primera repetida.
+    final names = <String>[];
     var missing = 0;
     for (var i = 0; i < lists.length; i++) {
       if (!context.mounted) return;
@@ -211,9 +215,12 @@ Future<void> shareDeckLists(
         if (!context.mounted) return null;
         // En memoria (también en la web, que no tiene carpetas).
         final r = await renderExportBytes(context, spec);
-        return r == null ? null : XFile.fromData(r.$1, mimeType: 'image/png', name: r.$2);
+        return r == null ? null : (XFile.fromData(r.$1, mimeType: 'image/png', name: r.$2), r.$2);
       });
-      if (file != null) files.add(file);
+      if (file != null) {
+        files.add(file.$1);
+        names.add(_uniqueName(file.$2, names));
+      }
     }
     if (!context.mounted || files.isEmpty) return;
     if (missing > 0) {
@@ -222,6 +229,7 @@ Future<void> shareDeckLists(
     }
     await SharePlus.instance.share(ShareParams(
       files: files,
+      fileNameOverrides: names,
       text: lists.length == 1
           ? _shareText(lists.first.target)
           : 'Listas del Top ${lists.length} · ${lists.first.target.tournamentName}',
@@ -235,19 +243,36 @@ Future<void> shareDeckLists(
 
 Future<void> _shareYdk(List<DeckListEntry> lists) async {
   final files = <XFile>[];
+  final names = <String>[];
   for (final l in lists) {
     final t = l.target;
     final name = '${t.position == null ? '' : '${t.position}_'}'
             '${t.playerName}_${t.deckName ?? 'mazo'}'
         .replaceAll(RegExp(r'[^A-Za-z0-9_\-]+'), '_');
-    files.add(XFile.fromData(utf8.encode(l.cards.toYdk()), mimeType: 'text/plain', name: '$name.ydk'));
+    final file = _uniqueName('$name.ydk', names);
+    names.add(file);
+    files.add(XFile.fromData(utf8.encode(l.cards.toYdk()), mimeType: 'text/plain', name: file));
   }
   await SharePlus.instance.share(ShareParams(
     files: files,
+    fileNameOverrides: names,
     text: lists.length == 1
         ? _shareText(lists.first.target)
         : 'Listas del Top ${lists.length} · ${lists.first.target.tournamentName}',
   ));
+}
+
+/// [name] sin repetir entre [taken] (añade _2, _3… antes de la extensión).
+String _uniqueName(String name, List<String> taken) {
+  if (!taken.contains(name)) return name;
+  final dot = name.lastIndexOf('.');
+  final base = dot < 0 ? name : name.substring(0, dot);
+  final ext = dot < 0 ? '' : name.substring(dot);
+  var n = 2;
+  while (taken.contains('${base}_$n$ext')) {
+    n++;
+  }
+  return '${base}_$n$ext';
 }
 
 /// Prepara la imagen de una lista (descarga las cartas que falten).
