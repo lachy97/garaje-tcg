@@ -1,7 +1,7 @@
 name: garaje_tcg
 description: Gestión offline de torneos TCG para la comunidad Garage TCG.
 publish_to: 'none'
-version: 0.4.6+18
+version: 0.4.7+19
 
 environment:
   sdk: ^3.8.0
@@ -73,6 +73,8 @@ flutter:
     - assets/cards/
     # Sonido del botón de voz de la calculadora (grabación propia)
     - assets/sounds/
+    # Licencia de IBM Plex Mono (se muestra en Ajustes → Acerca de → licencias)
+    - assets/fonts/OFL-IBMPlexMono.txt
   # Fuente única de toda la app (Inter, licencia OFL, recortada a caracteres latinos)
   fonts:
     - family: Inter
@@ -88,6 +90,12 @@ flutter:
           weight: 800
         - asset: assets/fonts/Inter-Black.otf
           weight: 900
+    # Letra monoespaciada de la imagen de las listas (IBM Plex Mono Medium,
+    # licencia OFL, archivo original sin modificar)
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500
 
 # dart run flutter_launcher_icons
 flutter_launcher_icons:

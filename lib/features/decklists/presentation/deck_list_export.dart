@@ -73,29 +73,10 @@ Color textOn(Color bg) => bg.computeLuminance() > 0.4 ? const Color(0xFF0B0B0D) 
 
 // ───────────────────────── Exportar ─────────────────────────
 
-/// Proporción de la imagen exportada.
-enum DeckListFormat {
-  /// Horizontal de 1600 px; el alto depende de la lista.
-  natural('Actual'),
+/// Qué compartir de una lista: la imagen o el archivo .ydk.
+enum DeckListShare { image, ydk }
 
-  /// 16:9 (1920 × 1080): las cartas se ajustan para que quepa toda la lista.
-  wide('16:9');
-
-  const DeckListFormat(this.label);
-  final String label;
-}
-
-/// Qué compartir de una lista: la imagen (en uno de los dos formatos) o el
-/// archivo .ydk.
-enum DeckListShare {
-  natural,
-  wide,
-  ydk;
-
-  DeckListFormat get format => this == wide ? DeckListFormat.wide : DeckListFormat.natural;
-}
-
-/// Menú de compartir de una o varias listas: imagen Actual, imagen 16:9 o .ydk.
+/// Menú de compartir de una o varias listas: imagen o .ydk.
 Future<DeckListShare?> askDeckListShare(BuildContext context, {int count = 1}) =>
     showModalBottomSheet<DeckListShare>(
       context: context,
@@ -111,16 +92,10 @@ Future<DeckListShare?> askDeckListShare(BuildContext context, {int count = 1}) =
                     style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ListTile(
-              leading: const Icon(Icons.crop_landscape),
-              title: Text(count > 1 ? 'Imágenes · Actual' : 'Imagen · Actual'),
-              subtitle: const Text('1600 px de ancho, el alto según la lista'),
-              onTap: () => Navigator.pop(ctx, DeckListShare.natural),
-            ),
-            ListTile(
-              leading: const Icon(Icons.crop_16_9),
-              title: Text(count > 1 ? 'Imágenes · 16:9' : 'Imagen · 16:9'),
-              subtitle: const Text('1920 × 1080, las cartas se ajustan para que quepa todo'),
-              onTap: () => Navigator.pop(ctx, DeckListShare.wide),
+              leading: const Icon(Icons.image_outlined),
+              title: Text(count > 1 ? 'Imágenes' : 'Imagen'),
+              subtitle: const Text('1440 × 1100, con la ilustración de la carta principal'),
+              onTap: () => Navigator.pop(ctx, DeckListShare.image),
             ),
             ListTile(
               leading: const Icon(Icons.description_outlined),
@@ -146,7 +121,6 @@ class DeckListArt {
     required this.small,
     this.featured,
     this.featuredArt,
-    required this.tone,
   });
 
   final DeckListTarget target;
@@ -157,9 +131,6 @@ class DeckListArt {
   final Map<int, Uint8List> small;
   final YgoCard? featured;
   final Uint8List? featuredArt;
-
-  /// Color acorde con la ilustración principal (mismo tono, oscuro).
-  final Color tone;
 
   String get positionLabel => switch (target.position) {
         null => '',
@@ -194,7 +165,6 @@ Future<void> shareDeckLists(
       showMessage(context, 'La base de cartas aún no está lista.', error: true);
       return;
     }
-    final wide = option == DeckListShare.wide;
     final files = <XFile>[];
     // Nombre de cada archivo (único). XFile.fromData pierde el nombre en
     // Android y share_plus les ponía a todas uno casi igual: WhatsApp las
@@ -210,7 +180,7 @@ Future<void> shareDeckLists(
               : 'Preparando imagen ${i + 1} de ${lists.length}…');
       // Las imágenes compartidas siempre se dibujan en oscuro.
       final file = await AppColors.runDark(() async {
-        final (spec, faltan) = await _deckListSpec(lists[i], db: db, store: store, wide: wide);
+        final (spec, faltan) = await _deckListSpec(lists[i], db: db, store: store);
         missing += faltan;
         if (!context.mounted) return null;
         // En memoria (también en la web, que no tiene carpetas).
@@ -281,7 +251,6 @@ Future<(ExportSpec<int>, int)> _deckListSpec(
   DeckListEntry entry, {
   required CardDb db,
   required CardImageStore store,
-  required bool wide,
 }) async {
   final (:target, :cards, :featured) = entry;
   // 1) Imágenes de todas las cartas (se descargan las que falten).
@@ -298,10 +267,9 @@ Future<(ExportSpec<int>, int)> _deckListSpec(
         }
       }),
   ]);
-  // 2) Ilustración principal y su color.
+  // 2) Ilustración principal.
   final mainId = featured ?? _fallbackFeatured(cards, db);
   final featuredArt = mainId == null ? null : await store.bytes(mainId, CardImageSize.art);
-  final dominant = featuredArt == null ? null : await averageColor(featuredArt);
 
   final data = DeckListArt(
     target: target,
@@ -310,19 +278,18 @@ Future<(ExportSpec<int>, int)> _deckListSpec(
     small: small,
     featured: mainId == null ? null : db.byId(mainId),
     featuredArt: featuredArt,
-    tone: harmonyBackground(dominant ?? AppColors.forest),
   );
-  final poster = DeckListPoster(data: data, wide: wide);
+  final poster = DeckListPoster(data: data);
   final position = target.position == null ? '' : '${target.position}_';
   return (
     ExportSpec<int>(
       heading: 'LISTA · ${target.playerName}',
       items: const [],
       page: poster,
-      contentWidth: poster.width,
-      summaryHeightEstimate: poster.estimatedHeight,
+      contentWidth: DeckListPoster.width,
+      summaryHeightEstimate: DeckListPoster.height,
       legend: '',
-      fileBase: 'lista${wide ? '_16x9' : ''}_$position${_fileSafe(target.playerName)}_'
+      fileBase: 'lista_$position${_fileSafe(target.playerName)}_'
           '${_fileSafe(target.tournamentName)}',
       shareText: _shareText(target),
       preload: [
@@ -346,82 +313,31 @@ String _fileSafe(String s) =>
 
 // ───────────────────────── Piezas comunes ─────────────────────────
 
-const _cardRatio = 246 / 168;
-
-/// Desvanece [child] hacia transparente por los lados indicados (fracción
-/// del ancho o alto que ocupa el degradado), para que una ilustración se funda
-/// con el fondo sin marco.
-class EdgeFade extends StatelessWidget {
-  const EdgeFade({
-    super.key,
-    required this.child,
-    this.left = 0,
-    this.right = 0,
-    this.top = 0,
-    this.bottom = 0,
-  });
-
-  final Widget child;
-  final double left;
-  final double right;
-  final double top;
-  final double bottom;
-
-  static Widget _mask(Widget child, Alignment from, Alignment to, double f) => ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (rect) => LinearGradient(
-          begin: from,
-          end: to,
-          colors: const [Colors.transparent, Colors.white],
-          stops: [0, f],
-        ).createShader(rect),
-        child: child,
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    var w = child;
-    if (left > 0) w = _mask(w, Alignment.centerLeft, Alignment.centerRight, left);
-    if (right > 0) w = _mask(w, Alignment.centerRight, Alignment.centerLeft, right);
-    if (top > 0) w = _mask(w, Alignment.topCenter, Alignment.bottomCenter, top);
-    if (bottom > 0) w = _mask(w, Alignment.bottomCenter, Alignment.topCenter, bottom);
-    return w;
-  }
-}
-
-/// Ilustración que llena su espacio (recortada, sin deformar).
-Widget _artFill(Uint8List? bytes) => bytes == null
-    ? const SizedBox.expand()
-    : Image.memory(bytes, fit: BoxFit.cover, filterQuality: FilterQuality.high, gaplessPlayback: true);
-
 /// Imagen pequeña de una carta (o su nombre si no se pudo descargar).
 class _CardTile extends StatelessWidget {
-  const _CardTile({required this.card, required this.file, required this.width});
+  const _CardTile({required this.card, required this.file, required this.size});
 
   final YgoCard card;
   final Uint8List? file;
-  final double width;
+  final Size size;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: width * _cardRatio,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(width * 0.04),
-        child: file != null
-            ? Image.memory(file!, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true)
-            : Container(
-                color: AppColors.surfaceHigh,
-                padding: const EdgeInsets.all(3),
-                alignment: Alignment.center,
-                child: Text(card.name,
-                    textAlign: TextAlign.center,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: width * 0.13, color: AppColors.textPrimary)),
-              ),
-      ),
+    return SizedBox.fromSize(
+      size: size,
+      child: file != null
+          ? Image.memory(file!, fit: BoxFit.cover, filterQuality: FilterQuality.medium, gaplessPlayback: true)
+          : Container(
+              color: const Color(0xFF223338),
+              padding: const EdgeInsets.all(3),
+              alignment: Alignment.center,
+              child: Text(card.name,
+                  textAlign: TextAlign.center,
+                  maxLines: 5,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontFamily: 'Inter', fontSize: size.width * 0.13, color: const Color(0xFFF8F5EE))),
+            ),
     );
   }
 }
@@ -432,280 +348,314 @@ List<YgoCard> _everyCopy(DeckCards cards, DeckSection s, CardDb db) => [
         for (var i = 0; i < n; i++) card,
     ];
 
-// ───────────────────────── Fórmulas de tamaño ─────────────────────────
-
-/// Ancho de carta más grande con el que todas las secciones caben en
-/// [width] × [height] (cada sección suma [perSection] de título y márgenes).
-/// Las cartas de cada fila se colocan con [gap] de separación.
-double fitCardWidth({
-  required List<int> counts,
+/// Tamaño de carta para [n] cartas en una zona de [width] × [height]: el del
+/// diseño ([base]) si caben en [minCols] columnas; si no, el mayor que quepa
+/// (más columnas o más filas, con la proporción del diseño).
+Size fitCards({
+  required int n,
   required double width,
   required double height,
+  required Size base,
+  required int minCols,
   required double gap,
-  required double perSection,
-  double maxWidth = 140,
+  required double rowGap,
 }) {
-  double used(double cw) {
-    final cols = math.max(1, ((width + gap) / (cw + gap)).floor());
-    var t = 0.0;
-    for (final n in counts) {
-      if (n == 0) continue;
-      t += perSection + (n / cols).ceil() * (cw * _cardRatio + gap);
-    }
-    return t;
+  if (n <= minCols * ((height + rowGap) / (base.height + rowGap)).floor()) return base;
+  final ratio = base.width / base.height;
+  var best = 0.0;
+  for (var cols = minCols; cols <= 30; cols++) {
+    final rows = (n / cols).ceil();
+    final byW = (width - (cols - 1) * gap) / cols;
+    final byH = ((height - (rows - 1) * rowGap) / rows) * ratio;
+    best = math.max(best, math.min(byW, byH));
   }
-
-  var lo = 12.0, hi = maxWidth;
-  if (used(hi) <= height) return hi;
-  for (var i = 0; i < 40; i++) {
-    final mid = (lo + hi) / 2;
-    if (used(mid) <= height) {
-      lo = mid;
-    } else {
-      hi = mid;
-    }
-  }
-  return lo.floorToDouble();
+  final w = math.min(best, base.width).floorToDouble();
+  return Size(w, (w / ratio).floorToDouble());
 }
 
 // ───────────────────────── Imagen de la lista ─────────────────────────
 
-/// Imagen de la lista (diseño único):
-/// - fondo en degradado del mismo tono que la ilustración principal;
-/// - a la derecha, la ilustración principal ocupando todo el alto, sin marco,
-///   fundiéndose por la izquierda; abajo "GARAGE TCG · EDISON FORMAT"
-///   con la bandera;
-/// - a la izquierda, como los carteles de Edison: GARAGE TCG, torneo y fecha,
-///   puesto en dorado, jugador, "MAZO" y el mazo; MAIN (panel morado, 10 por
-///   fila), SIDE (turquesa) y EXTRA (naranja), una imagen por copia.
-/// [wide]: 1920 × 1080 fijo (cartas ajustadas); si no, 1600 de ancho y alto
-/// según la lista.
+/// Colores y letras del diseño de Figma ("Yu-Gi-Oh! · Decklist export
+/// template", 1440 × 1100).
+abstract final class _Dk {
+  static const canvas = Color(0xFF101C20);
+  static const base = Color(0xFF1D2F33);
+  static const ink = Color(0xFFF8F5EE);
+  static const muted = Color(0xFFBBCBC7);
+  static const gold = Color(0xFFF2D58A);
+  static const onGold = Color(0xFF22271E);
+
+  static TextStyle inter(double size, double height, FontWeight w, double spacing,
+          {Color color = ink}) =>
+      TextStyle(
+        fontFamily: 'Inter',
+        fontSize: size,
+        height: height / size,
+        fontWeight: w,
+        letterSpacing: spacing,
+        color: color,
+      );
+
+  static TextStyle mono(double size, double height, double spacing, {Color color = ink}) => TextStyle(
+        fontFamily: 'IBMPlexMono',
+        fontSize: size,
+        height: height / size,
+        fontWeight: FontWeight.w500,
+        letterSpacing: spacing,
+        color: color,
+      );
+}
+
+/// Imagen de la lista (diseño de Figma, 1440 × 1100):
+/// - fondo verde azulado; a la derecha, la ilustración de la carta principal
+///   en todo el alto, que se funde hacia la izquierda y hacia abajo;
+/// - arriba a la izquierda: logo, GARAGE TCG, torneo y fecha, puesto (dorado),
+///   jugador y el mazo en grande;
+/// - MAIN DECK (panel morado, 10 por fila), SIDE DECK (turquesa) y EXTRA DECK
+///   (marrón), una imagen por copia; con más de 40 cartas en el Main o más de
+///   15 en Side/Extra, las cartas se achican para que quepa todo;
+/// - al pie, "YU-GI-OH! / DECKLIST" y "GARAGE TCG · EDISON FORMAT".
 class DeckListPoster extends StatelessWidget {
-  const DeckListPoster({super.key, required this.data, this.wide = false});
+  const DeckListPoster({super.key, required this.data});
 
   final DeckListArt data;
-  final bool wide;
 
-  double get width => wide ? 1920 : 1600;
-  double get _artW => wide ? 720 : 660;
-  double get _pad => wide ? 30 : 40;
+  static const width = 1440.0;
+  static const height = 1100.0;
 
-  /// Ancho de la zona de la lista.
-  double get _listW => width - _artW - _pad;
+  static const _left = 52.0;
+  static const _gridW = 798.0;
 
-  static const _panelPad = 10.0;
-  static const _panelBorder = 2.0;
-  static const _labelH = 38.0;
-  static const _mainGap = 6.0;
-  static const _rowGap = 4.0;
-  double get _header => wide ? 250 : 300;
-
-  /// Ancho útil dentro de un panel.
-  double get _inner => _listW - 2 * _panelPad - 2 * _panelBorder - 2;
-
+  /// Paneles: (sección, título, color del título, fondo, borde).
   static const _sections = [
-    (DeckSection.main, 'MAIN', Color(0xFF8E5BD6)),
-    (DeckSection.side, 'SIDE', Color(0xFF2EA6A6)),
-    (DeckSection.extra, 'EXTRA', Color(0xFFD08A3A)),
+    (DeckSection.main, 'MAIN DECK', Color(0xFFDBC9FA), Color(0xFF2B263B), Color(0xFF73638B)),
+    (DeckSection.side, 'SIDE DECK', Color(0xFFA6E4DD), Color(0xFF17353A), Color(0xFF467D7D)),
+    (DeckSection.extra, 'EXTRA DECK', Color(0xFFF2D58A), Color(0xFF362D25), Color(0xFF8D7249)),
   ];
-
-  int _count(DeckSection s) => data.cards.of(s).length;
-
-  /// Side y Extra: una fila de hasta 15 (si hay más, siguen en otra).
-  double get _rowCard {
-    final n = math.max(_count(DeckSection.side), _count(DeckSection.extra));
-    final cols = math.min(15, math.max(10, n));
-    return (_inner - (cols - 1) * _rowGap) / cols;
-  }
-
-  int _rows(int n, double cw, double gap) {
-    // + 1e-9: (inner+gap)/(cw+gap) puede dar 12.999… cuando cw sale de dividir
-    // el ancho exacto entre 13 columnas.
-    final cols = math.max(1, ((_inner + gap) / (cw + gap) + 1e-9).floor());
-    return (n / cols).ceil();
-  }
-
-  double _panelH(int n, double cw, double gap) => n == 0
-      ? 0
-      : _labelH +
-          2 * _panelPad +
-          2 * _panelBorder +
-          _rows(n, cw, gap) * (cw * _cardRatio + gap) -
-          gap;
-
-  /// Main: 10 por fila; en 16:9, lo que quepa en el alto que queda.
-  double get _mainCard {
-    final ten = (_inner - 9 * _mainGap) / 10;
-    if (!wide) return ten;
-    final rest = 1080 -
-        2 * _pad -
-        _header -
-        _panelH(_count(DeckSection.side), _rowCard, _rowGap) -
-        _panelH(_count(DeckSection.extra), _rowCard, _rowGap) -
-        12;
-    return math.min(
-      ten,
-      fitCardWidth(
-        counts: [_count(DeckSection.main)],
-        width: _inner,
-        height: rest,
-        gap: _mainGap,
-        perSection: _labelH + 2 * _panelPad + 2 * _panelBorder,
-        maxWidth: ten,
-      ),
-    );
-  }
-
-  double get estimatedHeight {
-    if (wide) return 1080;
-    final h = 2 * _pad +
-        _header +
-        _panelH(_count(DeckSection.main), _mainCard, _mainGap) +
-        _panelH(_count(DeckSection.side), _rowCard, _rowGap) +
-        _panelH(_count(DeckSection.extra), _rowCard, _rowGap) +
-        60;
-    return math.max(h, 1000);
-  }
 
   @override
   Widget build(BuildContext context) {
     final d = data;
     final t = d.target;
-    const gold = Color(0xFFE9C46A);
-    const white = Colors.white;
-    final shadow = [const Shadow(color: Colors.black, blurRadius: 10, offset: Offset(0, 2))];
-    final k = wide ? 0.85 : 1.0; // letra algo menor en 16:9
-    TextStyle style(double size, {Color color = white, FontWeight w = FontWeight.w900}) =>
-        TextStyle(
-            fontSize: size * k, color: color, fontWeight: w, shadows: shadow, height: 1.05);
-    final mainCard = _mainCard, rowCard = _rowCard;
 
-    Widget panel(DeckSection s, String name, Color color) {
+    Widget section(DeckSection s, String title, Color titleColor, Color bg, Color border) {
       final isMain = s == DeckSection.main;
-      final cw = isMain ? mainCard : rowCard;
-      final gap = isMain ? _mainGap : _rowGap;
+      final cards = _everyCopy(d.cards, s, d.db);
+      // Main: 4 filas de 10 cartas de 70 × 100. Side y Extra: 1 fila de 15
+      // cartas de 46 × 66.
+      final pad = isMain ? const EdgeInsets.symmetric(horizontal: 12, vertical: 10) : const EdgeInsets.symmetric(horizontal: 11, vertical: 8);
+      final gap = isMain ? 8.0 : 6.0;
+      final rowGap = isMain ? 7.0 : 6.0;
+      final size = fitCards(
+        n: cards.length,
+        width: _gridW - 2 - pad.horizontal,
+        height: isMain ? 4 * 100 + 3 * 7 : 66,
+        base: isMain ? const Size(70, 100) : const Size(46, 66),
+        minCols: isMain ? 10 : 15,
+        gap: gap,
+        rowGap: rowGap,
+      );
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
-            height: _labelH,
-            child: Align(
-              alignment: Alignment.bottomLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text('$name: ${_count(s)}', style: style(24, w: FontWeight.w800)),
-              ),
+            width: _gridW,
+            height: 22,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(title, style: _Dk.inter(17, 22, FontWeight.w700, 1.1, color: titleColor)),
+                Text('${cards.length} CARTAS', style: _Dk.mono(15, 22, 0.65)),
+              ],
             ),
           ),
+          const SizedBox(height: 5),
           Container(
-            padding: const EdgeInsets.all(_panelPad),
+            width: _gridW,
+            padding: pad,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.45),
-              borderRadius: BorderRadius.circular(6),
-              border: Border.all(color: color, width: _panelBorder),
+              color: bg,
+              borderRadius: BorderRadius.circular(5),
+              border: Border.all(color: border),
             ),
             child: Wrap(
               spacing: gap,
-              runSpacing: gap,
-              children: [
-                for (final c in _everyCopy(d.cards, s, d.db))
-                  _CardTile(card: c, file: d.small[c.id], width: cw),
-              ],
+              runSpacing: rowGap,
+              children: [for (final c in cards) _CardTile(card: c, file: d.small[c.id], size: size)],
             ),
           ),
         ],
       );
     }
 
-    final header = SizedBox(
-      height: _header,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          Row(
-            children: [
-              Image.asset(BrandAssets.logo,
-                  width: 84 * k, height: 84 * k, filterQuality: FilterQuality.high),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('GARAGE TCG', style: style(56).copyWith(letterSpacing: 3)),
-                    Text(
-                      '${t.tournamentName.toUpperCase()} · '
-                      '${DateFormat('dd/MM/yy').format(t.date)}',
-                      style: style(22, w: FontWeight.w700),
-                    ),
-                  ],
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Material(
+        color: _Dk.canvas,
+        child: Stack(
+          children: [
+            // Ilustración de la carta principal, con sus fundidos.
+            const Positioned.fill(child: ColoredBox(color: _Dk.base)),
+            if (d.featuredArt != null)
+              Positioned(
+                left: 607,
+                top: 0,
+                right: 0,
+                bottom: 0,
+                child: Image.memory(d.featuredArt!,
+                    fit: BoxFit.cover, filterQuality: FilterQuality.high, gaplessPlayback: true),
+              ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Color(0xFF1D2F33),
+                      Color(0xFF1D2F33),
+                      Color(0xF51D2F33),
+                      Color(0xAD1D2F33),
+                      Color(0x051D2F33),
+                      Color(0x001D2F33),
+                    ],
+                    stops: [0, 0.425, 0.5, 0.575, 0.705, 1],
+                  ),
                 ),
               ),
-            ],
-          ),
-          SizedBox(height: 14 * k),
-          if (d.positionLabel.isNotEmpty) Text(d.positionLabel, style: style(46, color: gold)),
-          Text(t.playerName,
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: style(38, w: FontWeight.w800)),
-          Text('MAZO', style: style(16, w: FontWeight.w700)),
-          Text(t.deckName ?? 'Sin mazo',
-              maxLines: 1, overflow: TextOverflow.ellipsis, style: style(48)),
-        ],
-      ),
-    );
-
-    final content = Padding(
-      padding: EdgeInsets.fromLTRB(_pad, _pad, 0, _pad),
-      child: SizedBox(
-        width: _listW,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            header,
-            for (final (s, name, color) in _sections)
-              if (_count(s) > 0) panel(s, name, color),
+            ),
+            const Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x1A0A1318), Color(0x000A1318), Color(0x000A1318), Color(0xFC0A1318)],
+                    stops: [0, 0.16, 0.72, 1],
+                  ),
+                ),
+              ),
+            ),
+            // Logo (recortado a su dibujo: el PNG tiene margen alrededor).
+            Positioned(
+              left: _left,
+              top: 44,
+              width: 84,
+              height: 72,
+              child: FittedBox(
+                child: ClipRect(
+                  child: Align(
+                    alignment: const Alignment(0, -0.015),
+                    widthFactor: 860 / 1024,
+                    heightFactor: 817 / 1024,
+                    child: Image.asset(BrandAssets.logo,
+                        width: 1024, height: 1024, filterQuality: FilterQuality.high),
+                  ),
+                ),
+              ),
+            ),
+            // GARAGE TCG, torneo y fecha.
+            Positioned(
+              left: _left + 105,
+              top: 43,
+              width: 700,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('GARAGE TCG', style: _Dk.inter(42, 48, FontWeight.w900, -1.3)),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${t.tournamentName.toUpperCase().replaceAll(' · ', ' ')}  /  '
+                    '${DateFormat('dd/MM/yy').format(t.date)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: _Dk.mono(17, 24, 0.75, color: _Dk.muted),
+                  ),
+                ],
+              ),
+            ),
+            Positioned(
+              left: _left,
+              top: 43 + 87,
+              width: 796,
+              height: 1,
+              child: const ColoredBox(color: Color(0x80728B88)),
+            ),
+            // Puesto y jugador.
+            Positioned(
+              left: _left,
+              top: 43 + 105,
+              width: 796,
+              height: 30,
+              child: Row(
+                children: [
+                  if (d.positionLabel.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+                      decoration: BoxDecoration(color: _Dk.gold, borderRadius: BorderRadius.circular(3)),
+                      child: Text(d.positionLabel,
+                          style: _Dk.inter(16, 22, FontWeight.w700, 1, color: _Dk.onGold)),
+                    ),
+                    const SizedBox(width: 14),
+                  ],
+                  Flexible(
+                    child: Text(t.playerName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: _Dk.inter(24, 30, FontWeight.w700, -0.3)),
+                  ),
+                ],
+              ),
+            ),
+            // Mazo (se achica si el nombre es muy largo).
+            Positioned(
+              left: _left,
+              top: 43 + 154,
+              width: 796,
+              height: 81,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(t.deckName ?? 'Sin mazo', style: _Dk.inter(69, 81, FontWeight.w900, -2.8)),
+              ),
+            ),
+            // Main, Side y Extra.
+            Positioned(
+              left: _left,
+              top: 296,
+              width: _gridW,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (final (s, title, color, bg, border) in _sections)
+                    if (d.cards.of(s).isNotEmpty) ...[
+                      section(s, title, color, bg, border),
+                      const SizedBox(height: 12),
+                    ],
+                ],
+              ),
+            ),
+            // Pie.
+            Positioned(
+              left: _left,
+              top: 1022,
+              right: _left,
+              child: Column(
+                children: [
+                  const SizedBox(height: 1, width: double.infinity, child: ColoredBox(color: Color(0x669BB4AE))),
+                  const SizedBox(height: 14),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text('YU-GI-OH!  /  DECKLIST', style: _Dk.mono(14, 20, 1, color: _Dk.muted)),
+                      Text('GARAGE TCG  ·  EDISON FORMAT', style: _Dk.mono(14, 20, 1)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
-      ),
-    );
-
-    return Container(
-      width: width,
-      height: wide ? 1080 : null,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.lerp(d.tone, Colors.white, 0.08)!,
-            d.tone,
-            Color.lerp(d.tone, Colors.black, 0.45)!,
-          ],
-        ),
-      ),
-      child: Stack(
-        children: [
-          // Ilustración principal: todo el alto del lado derecho.
-          Positioned(
-            left: width - _artW - 70,
-            top: 0,
-            right: 0,
-            bottom: 0,
-            child: EdgeFade(left: 0.2, child: _artFill(d.featuredArt)),
-          ),
-          // Comunidad y formato.
-          Positioned(
-            right: _pad,
-            bottom: _pad - 6,
-            child: Text('GARAGE TCG · EDISON FORMAT',
-                style: style(22, w: FontWeight.w900).copyWith(letterSpacing: 1.5)),
-          ),
-          if (wide)
-            Positioned.fill(child: Align(alignment: Alignment.topLeft, child: content))
-          else
-            ConstrainedBox(constraints: const BoxConstraints(minHeight: 1000), child: content),
-        ],
       ),
     );
   }

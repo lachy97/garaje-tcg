@@ -844,3 +844,13 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - **"Compartir todas" (listas del Top) mandaba la lista de un solo jugador repetida**: las imágenes se generaban bien (comprobado: 8 imágenes distintas), pero desde la 0.4.2 se compartían en memoria y Android perdía su nombre; share_plus les ponía un nombre genérico y algunas apps (WhatsApp) las tomaban por la misma imagen. Ahora cada archivo va con su propio nombre (`fileNameOverrides`, p. ej. `lista_1_ana_….png`), sin repetirse (`_2`, `_3`… si coinciden). Lo mismo con los .ydk.
 - **Calculadora: tiempo de la ronda**. Abierta desde Mi mesa, en el centro (al lado de los botones) se ve lo que queda de ronda, igual que en Mi mesa (verde, amarillo los últimos 5 min, rojo con "+" pasado el tiempo, gris en pausa; incluye el tiempo extra del juez). Desaparece al reportar el resultado. En duelo libre no sale.
 - **Botón de grillos** al lado de la voz: reproduce `assets/sounds/grillo.mp3` (6 s del "canto de grillo" que aportó Lachy el 10/12, mono, con fundido al final). Origen y licencia sin verificar: si alguien lo reclama, se retira o se cambia por otra grabación (mismo nombre de archivo).
+
+## Imagen de la lista con el diseño de Figma (12/12) — app 0.4.7 (19)
+- La imagen de cada lista sigue el diseño de Lachy en Figma ("Yu-Gi-Oh! · Decklist export template"), **1440 × 1100**:
+  - Fondo verde azulado (#1D2F33); a la derecha, la ilustración de la carta principal en todo el alto, que se funde hacia la izquierda y hacia abajo.
+  - Arriba: logo, **GARAGE TCG**, torneo y fecha ("TORNEO #9 T4 2026 / 29/11/26"), raya, puesto en una etiqueta dorada (CAMPEÓN / 3º LUGAR; sin puesto no sale), jugador y el mazo en grande (se achica si el nombre es largo).
+  - **MAIN DECK** (panel morado, 4 filas de 10 cartas de 70 × 100), **SIDE DECK** (turquesa) y **EXTRA DECK** (marrón), 15 cartas de 46 × 66 por fila, con "N CARTAS" a la derecha. Con más de 40 cartas en el Main (o más de 15 en Side/Extra) las cartas se achican para que todo quepa en el mismo tamaño de imagen. Las secciones vacías no salen.
+  - Pie: "YU-GI-OH! / DECKLIST" y "GARAGE TCG · EDISON FORMAT". El diseño decía "· CUBA": se quita, como el resto de referencias a un país (decisión del 04/12).
+- Se quitan los formatos **Actual** y **16:9**: compartir una lista ofrece **Imagen** o **Archivo .ydk**.
+- Letra nueva para los textos monoespaciados: **IBM Plex Mono Medium** (licencia SIL OFL 1.1). Se usa el archivo original sin recortar (el nombre "Plex" es reservado y recortar la letra cuenta como modificarla). La licencia va en `assets/fonts/OFL-IBMPlexMono.txt` y sale en la lista de licencias de la app.
+- Mismo diseño en la app y en la web. Código: `DeckListPoster` en `deck_list_export.dart`.

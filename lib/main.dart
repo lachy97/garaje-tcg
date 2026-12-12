@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, LicenseRegistry, LicenseEntryWithLineBreaks;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -52,5 +53,10 @@ Future<void> main() async {
   try {
     await VisitorMode.init();
   } catch (_) {}
+  // Licencia de la letra IBM Plex Mono (OFL), en la lista de licencias.
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+        ['IBM Plex Mono'], await rootBundle.loadString('assets/fonts/OFL-IBMPlexMono.txt'));
+  });
   runApp(const RestartableApp());
 }
