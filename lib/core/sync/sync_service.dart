@@ -284,10 +284,22 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
       // torneos o antes de pasar a organizador): eso ya está en el servidor
       // y subirlo de nuevo pisaría datos más nuevos o incompletos (lo que no
       // se le envía, como el cover de torneos ajenos).
+      //
+      // Base nueva (teléfono recién instalado o web con los datos del sitio
+      // borrados): primero se baja lo del servidor y solo se sube todo si el
+      // servidor estaba vacío. Antes se subía todo sin bajar: el catálogo de
+      // mazos y la escala de puntos que la app crea al abrir (con ids nuevos)
+      // llegaban al servidor duplicados, y en los demás teléfonos el mazo
+      // nuevo reemplazaba al de siempre por tener el mismo nombre: los mazos
+      // de los torneos "desaparecían" (13/12).
       const key = 'all_enqueued_for';
       if (await _state(key) != session.account.id) {
-        final pulled = await _state('pull_seq:${session.account.id}');
-        if (pulled == null) await enqueueAllRows(_db);
+        final seqKey = 'pull_seq:${session.account.id}';
+        if (await _state(seqKey) == null) {
+          final got = await _pull(session, api);
+          final seq = int.tryParse(await _state(seqKey) ?? '') ?? 0;
+          if (got == 0 && seq == 0) await enqueueAllRows(_db);
+        }
         await _setState(key, session.account.id);
       }
       while (true) {
@@ -610,6 +622,11 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
             await _db.customStatement('DELETE FROM $t WHERE id = ?', [id]);
             continue;
           }
+          // Misma clave natural (nombre del mazo, temporada) con otro id: se
+          // queda la fila más antigua (los ids son UUID v7, ordenados por
+          // fecha). Con INSERT OR REPLACE, una copia nueva borraba la de
+          // siempre y sus torneos quedaban sin mazo.
+          if (await keepOlderRow(_db, t, id, data)) continue;
           final cols = await _cols(t);
           final entries = [
             for (final e in data.entries)
@@ -688,3 +705,61 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
 }
 
 final syncControllerProvider = NotifierProvider<SyncController, SyncStatus>(SyncController.new);
+
+// ───────────────────── Filas duplicadas al bajar ─────────────────────
+
+/// Columnas que identifican una fila además del id (únicas en la base o,
+/// en la escala de puntos, por lógica).
+const _naturalKeys = {
+  'decks': ['game', 'normalized_name'],
+  'seasons': ['game', 'year', 'quarter'],
+  'points_scale_entries': ['top_cut_size', 'position_from'],
+};
+
+/// Columnas que apuntan a cada una de esas tablas.
+const _references = {
+  'decks': [
+    ('matches', 'deck1_id'),
+    ('matches', 'deck2_id'),
+    ('tournament_players', 'deck_id'),
+    ('deck_snapshots', 'deck_id'),
+  ],
+  'seasons': [
+    ('tournaments', 'season_id'),
+    ('season_results', 'season_id'),
+    ('ranking_snapshots', 'season_id'),
+    ('deck_snapshots', 'season_id'),
+  ],
+};
+
+/// Si ya hay aquí otra fila con la misma clave natural que [data]:
+/// - es más antigua → se descarta la que llega (true);
+/// - es más nueva (p. ej. el catálogo que la app crea al abrir una base
+///   nueva) → se borra la de aquí, sin subirla, y lo que apuntaba a ella
+///   pasa a apuntar a la que llega (false).
+/// Los ids son UUID v7: ordenados por fecha de creación.
+@visibleForTesting
+Future<bool> keepOlderRow(GeneratedDatabase db, String t, String id, Map data) async {
+  final keys = _naturalKeys[t];
+  if (keys == null) return false;
+  final values = [for (final k in keys) data[k]];
+  if (values.any((v) => v == null)) return false;
+  final others = await db.customSelect(
+    'SELECT id FROM $t WHERE ${keys.map((k) => '$k = ?').join(' AND ')} AND id <> ?',
+    variables: [for (final v in [...values, id]) Variable(v)],
+  ).get();
+  for (final o in others) {
+    final otherId = o.read<String>('id');
+    if (otherId.compareTo(id) < 0) return true;
+  }
+  for (final o in others) {
+    final otherId = o.read<String>('id');
+    for (final (tbl, col) in _references[t] ?? const <(String, String)>[]) {
+      await db.customStatement('UPDATE $tbl SET $col = ? WHERE $col = ?', [id, otherId]);
+    }
+    await db.customStatement('DELETE FROM $t WHERE id = ?', [otherId]);
+    await db.customStatement('DELETE FROM sync_outbox WHERE tbl = ? AND row_id = ?', [t, otherId]);
+  }
+  return false;
+}
+

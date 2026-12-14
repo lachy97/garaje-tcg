@@ -24,6 +24,12 @@ export const SYNC_TABLES = [
 
 export const MAX_PUSH_ROWS = 500;
 const MAX_ROW_BYTES = 64 * 1024;
+
+/** Columnas que identifican una fila además del id (no se aceptan copias). */
+const NATURAL_KEYS = {
+  decks: ['game', 'normalized_name'],
+  points_scale_entries: ['top_cut_size', 'position_from'],
+};
 // Páginas pequeñas: cada página cuesta CPU (el plan gratis de Workers da
 // 10 ms por petición; 1000 filas eran unos 15 ms, 250 unos 4 ms).
 const MAX_PULL_ROWS = 250;
@@ -182,6 +188,34 @@ export class SyncService {
           .bind(community, ...chunk)
           .all();
         for (const e of q.results ?? []) tOwner.set(e.id, e.owner_id);
+      }
+    }
+
+    // Copias de un mazo (mismo nombre) o de la escala de puntos (mismo Top Cut
+    // y puesto) con otro id: las crea la app al abrir una base nueva y, si se
+    // aceptaban, en los demás teléfonos reemplazaban al mazo de siempre y los
+    // torneos se quedaban sin mazo (13/12). Se rechazan si ya hay una más
+    // antigua (los ids son UUID v7, ordenados por fecha).
+    for (let i = valid.length - 1; i >= 0; i--) {
+      const r = valid[i];
+      const keys = NATURAL_KEYS[r.t];
+      if (!keys || r.deleted || existing.has(`${r.t}|${r.id}`)) continue;
+      const d = JSON.parse(r.data);
+      if (d.deleted_at != null) continue;
+      const vals = keys.map((k) => d[k] ?? (k === 'game' ? 'ygo' : null));
+      if (vals.some((v) => v == null)) continue;
+      const hit = await this.db
+        .prepare(
+          `SELECT 1 FROM sync_rows WHERE community_id = ? AND tbl = ? AND deleted = 0 AND id < ?
+             AND json_extract(data, '$.deleted_at') IS NULL AND ${keys
+               .map((k) => (k === 'game' ? "COALESCE(json_extract(data, '$.game'), 'ygo') = ?" : `json_extract(data, '$.${k}') = ?`))
+               .join(' AND ')} LIMIT 1`,
+        )
+        .bind(community, r.t, r.id, ...vals)
+        .first();
+      if (hit) {
+        rejected.push({ t: r.t, id: r.id, reason: 'duplicate' });
+        valid.splice(i, 1);
       }
     }
 

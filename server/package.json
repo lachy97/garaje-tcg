@@ -25,7 +25,9 @@
     "db:fechas": "wrangler d1 execute garage-tcg --remote --file=migrations/0011_fechas.sql",
     "db:chain:ver": "wrangler d1 execute garage-tcg --remote --file=migrations/0012_chain_blackwing_ver.sql",
     "db:chain": "wrangler d1 execute garage-tcg --remote --file=migrations/0012_chain_blackwing.sql",
-    "db:nombre": "wrangler d1 execute garage-tcg --remote --file=migrations/0013_nombre.sql"
+    "db:nombre": "wrangler d1 execute garage-tcg --remote --file=migrations/0013_nombre.sql",
+    "db:mazos:ver": "wrangler d1 execute garage-tcg --remote --file=migrations/0014_mazos_duplicados_ver.sql",
+    "db:mazos": "wrangler d1 execute garage-tcg --remote --file=migrations/0014_mazos_duplicados.sql"
   },
   "devDependencies": {
     "wrangler": "^4.40.0"

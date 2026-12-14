@@ -339,3 +339,22 @@ test('admin renombra torneos (formato "Torneo #1 · T4 2026")', async () => {
   assert.equal(t.name, 'Torneo #3 · T4 2026');
   assert.equal(t.status, 'finished', 'el resto no cambia');
 });
+
+test('no se aceptan copias de un mazo ni de la escala de puntos (13/12)', async () => {
+  const { call, admin } = await setup();
+  const deck = (id, name) => row('decks', id, 100, { id, game: 'ygo', name, normalized_name: name.toLowerCase(), deleted_at: null });
+  let r = await call('POST', '/v1/sync/push', {
+    rows: [deck('01a1-old', 'Blackwing'), row('points_scale_entries', '01a1-ps', 100, { id: '01a1-ps', top_cut_size: 8, position_from: 1, position_to: 1, points: 500 })],
+  }, admin.token);
+  assert.equal(r.data.accepted, 2);
+  // Una base nueva sube el catálogo con ids nuevos (más modernos).
+  r = await call('POST', '/v1/sync/push', {
+    rows: [deck('01a2-new', 'Blackwing'), deck('01a2-otro', 'Mazo Nuevo'),
+      row('points_scale_entries', '01a2-ps', 100, { id: '01a2-ps', top_cut_size: 8, position_from: 1, position_to: 1, points: 500 })],
+  }, admin.token);
+  assert.equal(r.data.accepted, 1);
+  assert.deepEqual(r.data.rejected.map((x) => [x.id, x.reason]).sort(), [['01a2-new', 'duplicate'], ['01a2-ps', 'duplicate']]);
+  // Cambiar el mazo de siempre sí se acepta.
+  r = await call('POST', '/v1/sync/push', { rows: [{ ...deck('01a1-old', 'Blackwing'), changedAt: 200 }] }, admin.token);
+  assert.equal(r.data.accepted, 1);
+});
