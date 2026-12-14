@@ -54,7 +54,7 @@ class _PlayersPageState extends ConsumerState<PlayersPage> {
             : const EmptyState(
                 icon: Icons.link_off,
                 title: 'Tu cuenta aún no tiene ficha',
-                subtitle: 'El administrador la vincula con tu ficha de jugador '
+                subtitle: 'Un organizador o el administrador la vincula con tu ficha de jugador '
                     '(torneos, mazos y ranking).',
               ),
       );

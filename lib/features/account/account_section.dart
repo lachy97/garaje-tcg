@@ -107,7 +107,9 @@ class _LoggedIn extends ConsumerWidget {
         const SizedBox(height: 8),
         Text(
           account.playerId == null
-              ? 'Ficha de jugador: sin vincular (la vincula un organizador o el administrador).'
+              ? (account.playedBefore == true
+                  ? 'Ficha de jugador: pendiente. Un organizador vinculará tu cuenta a tu ficha, con tus torneos anteriores.'
+                  : 'Ficha de jugador: sin vincular (la vincula un organizador o el administrador).')
               : 'Ficha de jugador vinculada.',
           style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
         ),

@@ -43,6 +43,7 @@ abstract interface class AuthApi {
     required String nickname,
     String? alias,
     String? phone,
+    bool? playedBefore,
   });
 
   /// Vuelve a enviar el código de verificación.
@@ -82,6 +83,9 @@ abstract interface class AuthApi {
 
   /// Vincula la cuenta con la ficha de jugador que ya existe (null = quitar).
   Future<Account> linkPlayer(Session session, {required String accountId, String? playerId});
+
+  /// Ficha nueva (sin torneos) para una cuenta sin ficha, ya vinculada.
+  Future<Account> newPlayer(Session session, {required String accountId});
 
   /// Código para poner contraseña nueva, para mandárselo al jugador por
   /// WhatsApp cuando el correo no llega (vale 15 minutos).

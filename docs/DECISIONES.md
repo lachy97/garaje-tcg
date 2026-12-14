@@ -864,3 +864,22 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - App: al bajar un mazo, una temporada o una escala con la misma clave que otra de aquí, se queda **la más antigua** (ids UUID v7, ordenados por fecha). Si la de aquí es la nueva (el catálogo recién creado), se borra sin subirla y sus partidas e inscripciones pasan a la que llega (`keepOlderRow`, `test/sync_duplicates_test.dart`).
   - Servidor 1.24.0: rechaza (`duplicate`) un mazo con el mismo nombre, o una escala con el mismo Top Cut y puesto, que otro más antiguo.
 - Las versiones anteriores de la app aún podrían repetirlo en un teléfono nuevo: tras instalar la 0.4.8, el administrador pulsa "Exigir mi versión" en Ajustes → Servidor.
+
+## Ficha equivocada de Marlon (14/12) — migración 0015, sin cambios en la app
+- **Qué pasó**: un jugador nuevo, Marlon (cuenta creada hace unos días; su único torneo es el Torneo #11 · T4 2026 del 13/12, con Gladiator Beast), quedó vinculado a la ficha "Marlon" de otro jugador, que jugó el Torneo #2 (11/10), el del 30/10 y el del 11/11. Al vincular, esa ficha tomó el nombre de la cuenta ("MARLON") y lo del 13/12 quedó a nombre del otro Marlon. (La copia del 05/12 confirma que la ficha se llamaba "Marlon", sin cuenta, apodo, teléfono ni Konami ID.)
+- **Arreglo en el servidor** (`npm.cmd run db:marlon`, `migrations/0015_ficha_marlon.sql`; consulta antes y después: `npm.cmd run db:marlon:ver`):
+  1. Ficha nueva para el Marlon nuevo con los datos actuales de la ficha (nombre, apodo, teléfono y Konami ID, que vinieron de su cuenta).
+  2. Su inscripción, partidas, puntos, lista y penalizaciones del 13/12, más su solicitud y sus reportes de mesa, pasan a la ficha nueva.
+  3. La ficha de siempre vuelve a "Marlon", sin apodo, teléfono ni Konami ID (como el 05/12), con sus 3 torneos.
+  4. La cuenta del Marlon nuevo queda vinculada a la ficha nueva.
+  - Todo con seq nuevo: los teléfonos lo bajan solos (el teléfono del Marlon nuevo vuelve a bajar todo al cambiar su ficha). Probada con la copia del 05/12 simulando el caso con el torneo del 11/11: se mueve solo lo de ese torneo, los otros torneos de la ficha quedan igual. Se puede repetir.
+- Quedan dos fichas con el nombre Marlon (más "Marlon H"): conviene ponerle un apodo a cada una para distinguirlas.
+- **Aviso al vincular** (app 0.4.8, va con el arreglo de los mazos): al elegir la ficha de una cuenta (aceptar una solicitud sin ficha, o Cuentas → vincular ficha), si la ficha ya jugó torneos se pregunta **"¿Es la misma persona?"** con cuántos torneos tiene y la fecha del último; por defecto no se vincula. Las listas para elegir ficha muestran debajo de cada nombre "3 torneos · último 11/11/26" o "Sin torneos". En las solicitudes, el botón para crear una ficha nueva sale siempre: antes se ocultaba si ya había una ficha con ese nombre, y eso empujaba a elegir la del otro jugador (`features/account/link_warning.dart`, `test/link_warning_test.dart`).
+
+## Cuenta nueva: "¿Ya jugaste en Garage TCG?" (14/12) — app 0.4.9 (21), servidor 1.25.0, migración 0016
+- **Por qué**: quedaban muchas fichas sin cuenta (52 de 101 en la copia del 05/12), y vincular a mano dio el caso de Marlon (14/12).
+- **Al crear la cuenta** la app pregunta (obligatorio) **"¿Ya jugaste algún torneo en Garage TCG?"**:
+  - **No, soy nuevo** → al confirmar el Gmail (con el código o a mano por un organizador) el servidor le **crea una ficha nueva** (sin torneos) con su nombre, apodo y teléfono, y la vincula. Así puede inscribirse enseguida (también con "Se aceptan solas").
+  - **Sí, ya jugué** → la cuenta queda sin ficha hasta que **el administrador o el organizador** le vincule la suya. Reciben el aviso "Vincula su ficha" y en Cuentas aparece arriba, en "Por vincular su ficha", con "Sin ficha · dice que ya jugó". Al vincular sigue saliendo "¿Es la misma persona?" si la ficha tiene torneos. Si no encuentran su ficha: **Crear ficha nueva** (también para cuentas de antes sin ficha).
+  - El jugador ve en Ajustes → Cuenta que su ficha está pendiente.
+- **Servidor**: columna `accounts.played_before` (1 sí, 0 no, NULL cuentas de antes de la pregunta, que siguen como estaban). Migración `0016_fichas_nuevas.sql` (`npm.cmd run db:fichas`), **antes** de publicar la 1.25.0 (el registro escribe esa columna). La ficha se crea como una fila más de la sincronización (UUID v7, llega a todos). `POST /v1/admin/accounts/:id/new-player` (administrador u organizador). `GET /v1/admin/pending-accounts` devuelve además `toLink`. Pruebas en `test/accounts.test.mjs`.

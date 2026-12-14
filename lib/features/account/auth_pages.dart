@@ -291,6 +291,9 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   bool _busy = false;
   bool _show = false;
 
+  /// ¿Ya jugó en la comunidad? (obligatorio).
+  bool? _played;
+
   @override
   void dispose() {
     for (final c in [_user, _email, _nick, _alias, _phone, _pass, _pass2]) {
@@ -312,6 +315,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             nickname: _nick.text,
             alias: _alias.text,
             phone: _phone.text,
+            playedBefore: _played,
           );
       go = true;
     } on UnverifiedAccountException {
@@ -399,6 +403,47 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   prefixIcon: Icon(Icons.phone_outlined),
                 ),
                 validator: (v) => AuthRules.validatePhone(v ?? ''),
+              ),
+              const SizedBox(height: 12),
+              // Sí: un organizador le vincula su ficha (con sus resultados).
+              // No: se le crea una ficha nueva al confirmar el Gmail.
+              FormField<bool>(
+                validator: (_) => _played == null ? 'Elige una opción' : null,
+                builder: (field) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text('¿Ya jugaste algún torneo en Garage TCG?',
+                        style: TextStyle(fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 8),
+                    SegmentedButton<bool>(
+                      emptySelectionAllowed: true,
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(value: true, label: Text('Sí, ya jugué'), icon: Icon(Icons.history)),
+                        ButtonSegment(value: false, label: Text('No, soy nuevo'), icon: Icon(Icons.fiber_new_outlined)),
+                      ],
+                      selected: {?_played},
+                      onSelectionChanged: (v) {
+                        setState(() => _played = v.firstOrNull);
+                        field.didChange(_played);
+                        // Quita el error en cuanto se elige.
+                        if (field.hasError) field.validate();
+                      },
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      switch (_played) {
+                        true => 'Un organizador vinculará tu cuenta a tu ficha, con tus torneos y resultados.',
+                        false => 'Te crearemos una ficha nueva al confirmar tu Gmail.',
+                        null => 'Así sabemos si ya tienes una ficha con tus resultados.',
+                      },
+                      style: TextStyle(
+                          fontSize: 12, color: field.hasError ? AppColors.loss : AppColors.textSecondary),
+                    ),
+                    if (field.hasError)
+                      Text(field.errorText!, style: TextStyle(fontSize: 12, color: AppColors.loss)),
+                  ],
+                ),
               ),
               const SizedBox(height: 12),
               TextFormField(

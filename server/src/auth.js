@@ -34,6 +34,9 @@ export function publicAccount(row) {
     phone: row.phone ?? null,
     role: row.role,
     playerId: row.player_id ?? null,
+    // Al crear la cuenta: ¿ya jugó en la comunidad? (null = cuenta anterior a
+    // la pregunta).
+    playedBefore: row.played_before == null ? null : Boolean(row.played_before),
     verified: Boolean(row.verified),
     communityId: row.community_id,
     createdAt: row.created_at,
@@ -102,6 +105,53 @@ export async function syncLinkedPlayer(db, now, account, updatedBy) {
     );
   }
   if (stmts.length) await db.batch(stmts);
+}
+
+/** UUID v7 (como los ids de la app: ordenados por fecha). */
+export function uuidv7(now = Date.now()) {
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  let ms = BigInt(now);
+  for (let i = 5; i >= 0; i--) {
+    b[i] = Number(ms & 0xffn);
+    ms >>= 8n;
+  }
+  b[6] = (b[6] & 0x0f) | 0x70;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+}
+
+/**
+ * Ficha nueva (sin torneos) para [account], con su nombre, apodo y teléfono,
+ * y la vincula. Queda como una fila más de la sincronización (llega a todos
+ * los teléfonos). Devuelve el id de la ficha.
+ */
+export async function createPlayerFor(db, now, account, updatedBy) {
+  const id = uuidv7(now);
+  const iso = new Date(now).toISOString();
+  const data = {
+    id,
+    created_at: iso,
+    updated_at: iso,
+    deleted_at: null,
+    nickname: String(account.nickname ?? account.username).trim().slice(0, 40),
+    full_name: account.alias ? String(account.alias) : null,
+    photo_path: null,
+    notes: null,
+    konami_id: null,
+    phone: account.phone ? String(account.phone) : null,
+  };
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO sync_rows (community_id, tbl, id, data, deleted, changed_at, seq, owner_id, updated_by, received_at, tournament_id, player_id)
+         VALUES (?1, 'players', ?2, ?3, 0, ?4, (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_rows WHERE community_id = ?1), ?5, ?6, ?4, NULL, NULL)`,
+      )
+      .bind(account.community_id, id, JSON.stringify(data), now, account.id, updatedBy),
+    db.prepare('UPDATE accounts SET player_id = ?, updated_at = ? WHERE id = ? AND player_id IS NULL').bind(id, iso, account.id),
+  ]);
+  return id;
 }
 
 export class AuthService {
@@ -321,7 +371,7 @@ export class AuthService {
 
   // ───────────────────── Cuenta ─────────────────────
 
-  async register({ username, email, password, nickname, alias, phone }) {
+  async register({ username, email, password, nickname, alias, phone, playedBefore }) {
     // Contra el registro masivo (gastaría el cupo de correos).
     await this.limit(`register:${this.ip}`, 5, 60, 'Demasiadas cuentas nuevas desde esta conexión. Espera una hora.');
     for (const e of [
@@ -363,8 +413,8 @@ export class AuthService {
     }
     await this.db
       .prepare(
-        `INSERT INTO accounts (id, username, email, nickname, alias, phone, role, verified, salt, hash, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+        `INSERT INTO accounts (id, username, email, nickname, alias, phone, role, verified, salt, hash, created_at, updated_at, played_before)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`,
       )
       .bind(
         crypto.randomUUID(),
@@ -378,6 +428,10 @@ export class AuthService {
         await this.hash(String(password), salt),
         now,
         now,
+        // ¿Ya jugó en la comunidad? Sí: un organizador vincula su ficha. No:
+        // se le crea una ficha nueva al confirmar el Gmail. Sin respuesta
+        // (versiones anteriores de la app): como antes.
+        playedBefore === true ? 1 : playedBefore === false ? 0 : null,
       )
       .run();
     return { ok: true, email: mail, ...dev, ...(mailFailed ? { mailFailed: true } : {}) };
@@ -399,7 +453,8 @@ export class AuthService {
       .prepare('UPDATE accounts SET verified = 1, updated_at = ? WHERE id = ?')
       .bind(this.iso(), a.id)
       .run();
-    return { session: await this.newSession({ ...a, verified: 1 }) };
+    await this.autoPlayer(a);
+    return { session: await this.newSession(await this.byId(a.id)) };
   }
 
   async login({ identifier, password }) {
@@ -547,15 +602,27 @@ export class AuthService {
             .prepare(`${sql} AND community_id = ? ORDER BY created_at DESC LIMIT 20`)
             .bind(from, to, me.community_id)
             .all();
-    return {
-      accounts: (r.results ?? []).map((a) => ({
-        id: a.id,
-        username: a.username,
-        nickname: a.nickname,
-        alias: a.alias ?? null,
-        createdAt: a.created_at,
-      })),
-    };
+    // Cuentas confirmadas que dicen haber jugado antes y aún no tienen ficha:
+    // hay que vincularles la suya.
+    const sql2 =
+      'SELECT id, username, nickname, alias, created_at FROM accounts WHERE verified = 1 AND played_before = 1 AND player_id IS NULL';
+    let link = { results: [] };
+    try {
+      link =
+        me.role === 'admin'
+          ? await this.db.prepare(`${sql2} ORDER BY created_at DESC LIMIT 20`).all()
+          : await this.db.prepare(`${sql2} AND community_id = ? ORDER BY created_at DESC LIMIT 20`).bind(me.community_id).all();
+    } catch {
+      // Sin la migración 0016: no hay nada que avisar.
+    }
+    const out = (a) => ({
+      id: a.id,
+      username: a.username,
+      nickname: a.nickname,
+      alias: a.alias ?? null,
+      createdAt: a.created_at,
+    });
+    return { accounts: (r.results ?? []).map(out), toLink: (link.results ?? []).map(out) };
   }
 
   async listAccounts(token) {
@@ -685,6 +752,25 @@ export class AuthService {
       this.db.prepare('UPDATE accounts SET verified = 1, updated_at = ? WHERE id = ?').bind(this.iso(), id),
       this.db.prepare("DELETE FROM codes WHERE email = ? AND purpose = 'verify'").bind(a.email),
     ]);
+    await this.autoPlayer(a, me.id);
+    return { account: publicAccount(await this.byId(id)) };
+  }
+
+  /** Al confirmar el Gmail: quien dijo que nunca jugó recibe su ficha nueva. */
+  async autoPlayer(a, by = a.id) {
+    if (a.player_id || a.played_before !== 0) return;
+    await createPlayerFor(this.db, this.now(), a, by);
+  }
+
+  /**
+   * Ficha nueva (vacía) para una cuenta sin ficha: dijo que ya jugó pero no
+   * se encuentra la suya, o es una cuenta de antes de la pregunta.
+   */
+  async newPlayer(token, id) {
+    const me = await this.requireManager(token);
+    const a = await this.managed(me, id);
+    if (a.player_id) throw new ApiError(409, 'Esa cuenta ya tiene ficha.');
+    await createPlayerFor(this.db, this.now(), a, me.id);
     return { account: publicAccount(await this.byId(id)) };
   }
 }

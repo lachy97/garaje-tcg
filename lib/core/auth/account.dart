@@ -49,6 +49,7 @@ class Account {
     this.phone,
     this.alias,
     this.playerId,
+    this.playedBefore,
     this.verified = false,
     this.communityId = kDefaultCommunity,
   });
@@ -71,6 +72,11 @@ class Account {
 
   /// Ficha de jugador vinculada (la vincula el administrador).
   final String? playerId;
+
+  /// Al crear la cuenta dijo si ya jugó en la comunidad: true = espera a que
+  /// un organizador le vincule su ficha; false = se le creó una ficha nueva;
+  /// null = cuenta de antes de la pregunta.
+  final bool? playedBefore;
   final bool verified;
   final String communityId;
   final DateTime createdAt;
@@ -93,6 +99,7 @@ class Account {
         phone: phone ?? this.phone,
         role: role ?? this.role,
         playerId: clearPlayer ? null : (playerId ?? this.playerId),
+        playedBefore: playedBefore,
         verified: verified ?? this.verified,
         communityId: communityId,
         createdAt: createdAt,
@@ -107,6 +114,7 @@ class Account {
         'phone': phone,
         'role': role.name,
         'playerId': playerId,
+        'playedBefore': playedBefore,
         'verified': verified,
         'communityId': communityId,
         'createdAt': createdAt.toIso8601String(),
@@ -121,6 +129,7 @@ class Account {
         phone: j['phone'] as String?,
         role: AppRole.fromName(j['role'] as String?),
         playerId: j['playerId'] as String?,
+        playedBefore: j['playedBefore'] as bool?,
         verified: (j['verified'] as bool?) ?? false,
         communityId: (j['communityId'] as String?) ?? kDefaultCommunity,
         createdAt: DateTime.parse(j['createdAt']! as String),

@@ -9,9 +9,11 @@ import '../../app/widgets/common.dart';
 import '../../core/auth/account.dart';
 import '../../core/auth/auth_providers.dart';
 import '../../core/db/app_database.dart';
+import '../../core/db/database_provider.dart';
 import '../../core/sync/sync_service.dart';
 import '../players/presentation/players_page.dart' show playersProvider;
 import 'auth_pages.dart';
+import 'link_warning.dart';
 import '../../core/utils/search.dart';
 
 /// Cuentas de la comunidad: rol, ficha de jugador vinculada y verificación
@@ -56,6 +58,42 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
           }
 
           final list = [for (final a in all) if (match(a)) a];
+          final toLink = [
+            for (final a in list)
+              if (a.verified && a.playerId == null && a.playedBefore == true) a,
+          ];
+          Widget card(Account a) =>
+                NeonCard(
+                  onTap: () => perms.canManageAccount(a.role)
+                      ? _edit(context, ref, a, players)
+                      : showMessage(context, 'Solo el administrador cambia las cuentas de ${a.role == AppRole.admin ? 'administrador' : 'organizador'}.'),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text('${a.nickname} · @${a.username}',
+                                style: const TextStyle(fontWeight: FontWeight.w800)),
+                            Text(a.email, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+                            Text(
+                              [
+                                if (!a.verified) 'Sin confirmar',
+                                a.playerId == null
+                                    ? (a.playedBefore == true ? 'Sin ficha · dice que ya jugó' : 'Sin ficha')
+                                    : 'Ficha: ${names[a.playerId] ?? '(borrada)'}',
+                              ].join(' · '),
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  color: a.verified ? AppColors.textSecondary : AppColors.draw),
+                            ),
+                          ],
+                        ),
+                      ),
+                      RoleChip(a.role),
+                    ],
+                  ),
+                );
           return ListView(
             padding: const EdgeInsets.only(bottom: 40),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -74,38 +112,13 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
               SectionLabel(q.isEmpty ? '${all.length} cuenta(s)' : '${list.length} de ${all.length} cuenta(s)'),
               if (list.isEmpty)
                 const SizedBox(height: 200, child: EmptyState(icon: Icons.search_off, title: 'Ninguna cuenta coincide')),
-              for (final a in list)
-                NeonCard(
-                  onTap: () => perms.canManageAccount(a.role)
-                      ? _edit(context, ref, a, players)
-                      : showMessage(context, 'Solo el administrador cambia las cuentas de ${a.role == AppRole.admin ? 'administrador' : 'organizador'}.'),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('${a.nickname} · @${a.username}',
-                                style: const TextStyle(fontWeight: FontWeight.w800)),
-                            Text(a.email, style: TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-                            Text(
-                              [
-                                if (!a.verified) 'Sin confirmar',
-                                a.playerId == null
-                                    ? 'Sin ficha'
-                                    : 'Ficha: ${names[a.playerId] ?? '(borrada)'}',
-                              ].join(' · '),
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  color: a.verified ? AppColors.textSecondary : AppColors.draw),
-                            ),
-                          ],
-                        ),
-                      ),
-                      RoleChip(a.role),
-                    ],
-                  ),
-                ),
+              // Dijeron que ya jugaron: hay que vincularles su ficha.
+              if (toLink.isNotEmpty) ...[
+                SectionLabel('Por vincular su ficha (${toLink.length})'),
+                for (final a in toLink) card(a),
+                const SectionLabel('Todas'),
+              ],
+              for (final a in list) card(a),
             ],
           );
         },
@@ -138,6 +151,15 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
               subtitle: const Text('La ficha toma el nombre, el apodo y el teléfono de la cuenta'),
               onTap: () => Navigator.pop(ctx, 'link'),
             ),
+            if (a.playerId == null)
+              ListTile(
+                leading: const Icon(Icons.person_add_alt),
+                title: const Text('Crear ficha nueva'),
+                subtitle: Text(a.playedBefore == true
+                    ? 'Si no encuentras su ficha: una nueva, sin torneos'
+                    : 'Una ficha nueva, sin torneos, con el nombre de la cuenta'),
+                onTap: () => Navigator.pop(ctx, 'newplayer'),
+              ),
             if (a.playerId != null)
               ListTile(
                 leading: const Icon(Icons.link_off),
@@ -302,6 +324,12 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
         if (!context.mounted) return;
         final player = await _pickPlayer(context, players, a);
         if (player == null || !context.mounted) return;
+        // Ficha con torneos: solo si es la misma persona.
+        if (!await confirmLinkHistory(context, ref.read(databaseProvider),
+            playerId: player.id, playerName: player.nickname, accountLabel: '@${a.username}')) {
+          return;
+        }
+        if (!context.mounted) return;
         // Cuenta y ficha comparten apodo: la ficha toma el de la cuenta.
         if (player.nickname.trim() != a.nickname.trim()) {
           final ok = await confirmDialog(
@@ -316,6 +344,10 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
         }
         updated = await run(() => api.linkPlayer(session, accountId: a.id, playerId: player.id));
         // Para ver enseguida el apodo nuevo de la ficha en este teléfono.
+        if (updated != null) ref.read(syncControllerProvider.notifier).sync().ignore();
+      case 'newplayer':
+        updated = await run(() => api.newPlayer(session, accountId: a.id));
+        // Para ver enseguida la ficha nueva en este teléfono.
         if (updated != null) ref.read(syncControllerProvider.notifier).sync().ignore();
       case 'unlink':
         updated = await run(() => api.linkPlayer(session, accountId: a.id));
@@ -339,17 +371,17 @@ class _AccountsAdminPageState extends ConsumerState<AccountsAdminPage> {
   }
 }
 
-class _PlayerPicker extends StatefulWidget {
+class _PlayerPicker extends ConsumerStatefulWidget {
   const _PlayerPicker({required this.players, required this.hint});
 
   final List<Player> players;
   final String hint;
 
   @override
-  State<_PlayerPicker> createState() => _PlayerPickerState();
+  ConsumerState<_PlayerPicker> createState() => _PlayerPickerState();
 }
 
-class _PlayerPickerState extends State<_PlayerPicker> {
+class _PlayerPickerState extends ConsumerState<_PlayerPicker> {
   late final _q = TextEditingController(text: widget.hint);
 
   @override
@@ -361,6 +393,7 @@ class _PlayerPickerState extends State<_PlayerPicker> {
   @override
   Widget build(BuildContext context) {
     final q = _q.text.trim().toLowerCase();
+    final history = ref.watch(playerHistoryProvider).value ?? const {};
     final list = [
       for (final p in widget.players)
         if (q.isEmpty ||
@@ -390,7 +423,10 @@ class _PlayerPickerState extends State<_PlayerPicker> {
                       for (final p in list)
                         ListTile(
                           title: Text(p.nickname),
-                          subtitle: p.fullName == null ? null : Text(p.fullName!),
+                          subtitle: Text([
+                            if (p.fullName != null) '«${p.fullName}»',
+                            historyLabel(history[p.id]),
+                          ].join(' · ')),
                           onTap: () => Navigator.pop(context, p),
                         ),
                     ],

@@ -207,6 +207,7 @@ class LocalAuthApi implements AuthApi {
     required String nickname,
     String? alias,
     String? phone,
+    bool? playedBefore,
   }) async {
     for (final error in [
       AuthRules.validateUsername(username),
@@ -241,6 +242,7 @@ class LocalAuthApi implements AuthApi {
         nickname: nickname.trim(),
         alias: (alias?.trim().isEmpty ?? true) ? null : alias!.trim(),
         phone: (phoneClean?.isEmpty ?? true) ? null : phoneClean,
+        playedBefore: playedBefore,
         role: makeAdmin ? AppRole.admin : AppRole.player,
         createdAt: _now(),
       ),
@@ -384,6 +386,10 @@ class LocalAuthApi implements AuthApi {
     await _save(db);
     return u.account;
   }
+
+  @override
+  Future<Account> newPlayer(Session session, {required String accountId}) async =>
+      throw const AuthException('Crear la ficha desde aquí necesita el servidor.');
 
   @override
   Future<Account> linkPlayer(Session session, {required String accountId, String? playerId}) async {

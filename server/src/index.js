@@ -6,7 +6,7 @@ import { PlayService } from './play.js';
 import { RegistrationService } from './registrations.js';
 import { SyncService } from './sync.js';
 
-export const VERSION = '1.24.0';
+export const VERSION = '1.25.0';
 
 /** La versión web (iPhone) llama desde otro dominio: se permite (las
  *  sesiones van en la cabecera Authorization, no en cookies). */
@@ -168,9 +168,10 @@ async function route(request, env, opts) {
         if (what === 'done') return json(await regs.done(token, id));
         return json(await regs.cancel(token, id));
       }
-      const admin = path.match(/^\/v1\/admin\/accounts\/([^/]+)\/(role|player|verify|reset-code|delete)$/);
+      const admin = path.match(/^\/v1\/admin\/accounts\/([^/]+)\/(role|player|new-player|verify|reset-code|delete)$/);
       if (admin) {
         const [, id, what] = admin;
+        if (what === 'new-player') return json(await auth.newPlayer(token, id));
         if (what === 'delete') return json(await auth.deleteAccount(token, id));
         if (what === 'role') return json(await auth.setRole(token, id, body));
         if (what === 'player') return json(await auth.linkPlayer(token, id, body));

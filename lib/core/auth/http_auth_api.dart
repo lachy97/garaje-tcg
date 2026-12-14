@@ -222,8 +222,10 @@ class HttpAuthApi implements AuthApi {
     required String nickname,
     String? alias,
     String? phone,
+    bool? playedBefore,
   }) async {
     final data = await _call('POST', 'v1/auth/register', body: {
+      'playedBefore': ?playedBefore,
       'username': username,
       'email': email,
       'password': password,
@@ -313,6 +315,11 @@ class HttpAuthApi implements AuthApi {
   Future<Account> linkPlayer(Session session, {required String accountId, String? playerId}) async =>
       _account(await _call('POST', 'v1/admin/accounts/${Uri.encodeComponent(accountId)}/player',
           body: {'playerId': playerId}, token: session.token));
+
+  @override
+  Future<Account> newPlayer(Session session, {required String accountId}) async =>
+      _account(await _call('POST', 'v1/admin/accounts/${Uri.encodeComponent(accountId)}/new-player',
+          body: const {}, token: session.token));
 
   @override
   Future<Account> verifyManually(Session session, {required String accountId}) async =>

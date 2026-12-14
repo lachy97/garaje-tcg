@@ -165,3 +165,45 @@ test('cuentas por confirmar: el organizador y el admin las ven pasados 10 min (1
   await call('POST', `/v1/admin/accounts/${list[0].id}/verify`, {}, org.token);
   assert.equal((await call('GET', '/v1/admin/pending-accounts', null, org.token)).data.accounts.length, 0);
 });
+
+test('cuenta nueva: "no jugué" crea su ficha al confirmar; "sí jugué" espera a que la vinculen (14/12)', async () => {
+  const { call, admin, org } = await setup();
+  // No jugó: ficha nueva con su nombre, apodo y teléfono, al confirmar el Gmail.
+  const r = await call('POST', '/v1/auth/register', {
+    username: 'nuevo', email: 'nuevo@gmail.com', password: 'clave1234', nickname: 'Pedro', alias: 'Pepe', phone: '55511111', playedBefore: false,
+  });
+  assert.equal(r.status, 200);
+  const s = (await call('POST', '/v1/auth/verify', { email: 'nuevo@gmail.com', code: r.data.devCode })).data.session;
+  assert.equal(s.account.playedBefore, false);
+  assert.ok(s.account.playerId);
+  const ficha = (await pull(call, admin.token)).find((x) => x.t === 'players' && x.id === s.account.playerId);
+  assert.equal(ficha.data.nickname, 'Pedro');
+  assert.equal(ficha.data.full_name, 'Pepe');
+  assert.match(ficha.id, /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab]/);
+
+  // Sí jugó: sin ficha, y el organizador recibe el aviso para vincularla.
+  const r2 = await call('POST', '/v1/auth/register', {
+    username: 'viejo', email: 'viejo@gmail.com', password: 'clave1234', nickname: 'Marlon', playedBefore: true,
+  });
+  const s2 = (await call('POST', '/v1/auth/verify', { email: 'viejo@gmail.com', code: r2.data.devCode })).data.session;
+  assert.equal(s2.account.playedBefore, true);
+  assert.equal(s2.account.playerId, null);
+  const pend = (await call('GET', '/v1/admin/pending-accounts', null, org.token)).data;
+  assert.deepEqual(pend.toLink.map((a) => a.username), ['viejo']);
+
+  // No aparece su ficha: el organizador le crea una nueva.
+  const np = await call('POST', `/v1/admin/accounts/${s2.account.id}/new-player`, {}, org.token);
+  assert.equal(np.status, 200);
+  assert.ok(np.data.account.playerId);
+  assert.equal((await call('POST', `/v1/admin/accounts/${s2.account.id}/new-player`, {}, org.token)).status, 409);
+  assert.equal((await call('GET', '/v1/admin/pending-accounts', null, org.token)).data.toLink.length, 0);
+
+  // Confirmada a mano por el organizador: también recibe su ficha.
+  await call('POST', '/v1/auth/register', {
+    username: 'manual', email: 'manual@gmail.com', password: 'clave1234', nickname: 'Manual', playedBefore: false,
+  });
+  const list = (await call('GET', '/v1/admin/accounts', null, org.token)).data.accounts;
+  const m = list.find((a) => a.username === 'manual');
+  const v = await call('POST', `/v1/admin/accounts/${m.id}/verify`, {}, org.token);
+  assert.ok(v.data.account.playerId);
+});

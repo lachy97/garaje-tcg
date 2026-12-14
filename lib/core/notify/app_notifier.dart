@@ -410,6 +410,18 @@ Future<void> checkNotifications(Ref ref) async {
             route: '/ajustes',
           );
         }
+        // Dicen que ya jugaron: falta vincularles su ficha (servidor 1.25).
+        for (final a in (res['toLink'] as List?) ?? const []) {
+          if (a is! Map) continue;
+          final name = '${a['nickname'] ?? '?'}';
+          await notify(
+            'tolink:${a['id']}',
+            'Vincula su ficha',
+            '$name (@${a['username']}) ya jugó en la comunidad y aún no tiene su ficha. '
+                'Vincúlala en Ajustes → Cuenta → Cuentas.',
+            route: '/ajustes',
+          );
+        }
       } on AuthException {
         // Servidor anterior a la 1.22.
       }
