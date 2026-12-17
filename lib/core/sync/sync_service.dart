@@ -615,7 +615,7 @@ class SyncController extends Notifier<SyncStatus> with WidgetsBindingObserver {
         for (final r in rows) {
           final t = r['t'];
           final id = r['id'];
-          if (t is! String || id is! String || !kSyncTables.contains(t)) continue;
+          if (t is! String || id is! String || !(kSyncTables.contains(t) || kPullOnlyTables.contains(t))) continue;
           if (waiting.contains('$t/$id')) continue;
           final data = r['data'];
           if (r['deleted'] == true || data is! Map) {

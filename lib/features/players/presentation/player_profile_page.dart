@@ -1,3 +1,4 @@
+import '../../decklists/presentation/my_decks_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -69,8 +70,11 @@ class _PlayerProfilePageState extends ConsumerState<PlayerProfilePage> {
             body: const EmptyState(icon: Icons.person_off, title: 'Jugador no encontrado'),
           );
         }
+        // "Mis listas": solo el propio jugador (y el administrador, por soporte).
+        final mine = perms.playerId == playerId;
+        final showLists = mine || (perms.isAdmin && !perms.visitor);
         return DefaultTabController(
-          length: 3,
+          length: showLists ? 4 : 3,
           child: Scaffold(
             appBar: () {
               // Datos de la ficha (no resultados): la propia, y los
@@ -83,10 +87,11 @@ class _PlayerProfilePageState extends ConsumerState<PlayerProfilePage> {
                     onPressed: () => showPlayerForm(context, ref, player: p),
                   ),
               ];
-              const tabs = AppTabBar(tabs: [
-                AppTab(Icons.person_outline, 'Resumen'),
-                AppTab(Icons.people_alt_outlined, 'Rivales'),
-                AppTab(Icons.history, 'Historial'),
+              final tabs = AppTabBar(tabs: [
+                const AppTab(Icons.person_outline, 'Resumen'),
+                const AppTab(Icons.people_alt_outlined, 'Rivales'),
+                const AppTab(Icons.history, 'Historial'),
+                if (showLists) AppTab(Icons.style_outlined, mine ? 'Mis listas' : 'Listas guardadas'),
               ]);
               // Como pestaña "Mi perfil": editar a la izquierda y la barra
               // fija a la derecha (el nombre queda centrado).
@@ -176,6 +181,8 @@ class _PlayerProfilePageState extends ConsumerState<PlayerProfilePage> {
                             ),
                       ],
                     ),
+                    // 4) Listas de mazo guardadas.
+                    if (showLists) MyDecksTab(playerId: playerId, playerName: p.nickname, editable: mine),
                   ],
                 );
               },

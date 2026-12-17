@@ -358,3 +358,50 @@ test('no se aceptan copias de un mazo ni de la escala de puntos (13/12)', async 
   r = await call('POST', '/v1/sync/push', { rows: [{ ...deck('01a1-old', 'Blackwing'), changedAt: 200 }] }, admin.token);
   assert.equal(r.data.accepted, 1);
 });
+
+test('Mis listas: solo las ve su jugador (y el administrador), máximo 10 (16/12)', async () => {
+  const { call, admin, org, player } = await setup();
+  // Fichas y vínculo de las cuentas.
+  await call('POST', '/v1/sync/push', {
+    rows: [row('players', 'p-jug', 100, { id: 'p-jug', nickname: 'Jug' }), row('players', 'p-org', 100, { id: 'p-org', nickname: 'Org' })],
+  }, admin.token);
+  await call('POST', `/v1/admin/accounts/${player.account.id}/player`, { playerId: 'p-jug' }, admin.token);
+  await call('POST', `/v1/admin/accounts/${org.account.id}/player`, { playerId: 'p-org' }, admin.token);
+
+  // Sin nombre o vacía: no.
+  assert.equal((await call('POST', '/v1/my-decks', { name: '', main: '1' }, player.token)).status, 400);
+  assert.equal((await call('POST', '/v1/my-decks', { name: 'Vacía' }, player.token)).status, 400);
+  const r = await call('POST', '/v1/my-decks', { name: 'Blackwing v1', deckId: 'd1', main: '1,1,2', extra: '9', side: '', featuredCard: 2, notes: 'anti Frog' }, player.token);
+  assert.equal(r.status, 200);
+  const id = r.data.id;
+
+  const mine = (await call('GET', '/v1/sync/pull?since=0', null, player.token)).data.rows.filter((x) => x.t === 'player_decks');
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].data.name, 'Blackwing v1');
+  assert.equal(mine[0].data.main_deck, '1,1,2');
+  // El organizador no la ve; el administrador sí.
+  assert.equal((await call('GET', '/v1/sync/pull?since=0', null, org.token)).data.rows.filter((x) => x.t === 'player_decks').length, 0);
+  assert.equal((await call('GET', '/v1/sync/pull?since=0', null, admin.token)).data.rows.filter((x) => x.t === 'player_decks').length, 1);
+  assert.equal((await call('GET', '/v1/public/pull?since=0', null)).data.rows.filter((x) => x.t === 'player_decks').length, 0);
+
+  // Otro no la edita ni la borra; no se sube por la sincronización.
+  assert.equal((await call('POST', '/v1/my-decks', { id, name: 'Mía', main: '1' }, org.token)).status, 403);
+  assert.equal((await call('POST', `/v1/my-decks/${id}/delete`, {}, org.token)).status, 403);
+  const push = await call('POST', '/v1/sync/push', { rows: [row('player_decks', id, 999, { id, name: 'x' })] }, org.token);
+  assert.equal(push.data.rejected[0].reason, 'invalid');
+
+  // Editar la suya.
+  assert.equal((await call('POST', '/v1/my-decks', { id, name: 'Blackwing v2', main: '1,2' }, player.token)).data.id, id);
+  // Máximo 10.
+  for (let i = 2; i <= 10; i++) {
+    assert.equal((await call('POST', '/v1/my-decks', { name: `L${i}`, main: '1' }, player.token)).status, 200);
+  }
+  const over = await call('POST', '/v1/my-decks', { name: 'L11', main: '1' }, player.token);
+  assert.equal(over.status, 400);
+  assert.match(over.data.error, /10 listas/);
+  // Borrar libera sitio.
+  assert.equal((await call('POST', `/v1/my-decks/${id}/delete`, {}, player.token)).status, 200);
+  assert.equal((await call('POST', '/v1/my-decks', { name: 'L11', main: '1' }, player.token)).status, 200);
+  const after = (await call('GET', '/v1/sync/pull?since=0', null, player.token)).data.rows.filter((x) => x.t === 'player_decks');
+  assert.equal(after.find((x) => x.id === id).deleted, true);
+});

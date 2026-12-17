@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 
 import '../../../app/theme.dart';
 import '../../../app/widgets/brand.dart';
@@ -9,6 +10,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/db/database_provider.dart';
 import '../data/card_images.dart';
 import '../data/deck_lists_provider.dart';
+import '../data/my_decks.dart';
 import '../domain/card_db.dart';
 import '../domain/deck_list.dart';
 import '../../../core/auth/auth_providers.dart';
@@ -85,7 +87,7 @@ class DeckListPage extends ConsumerWidget {
                   : 'Todavía no se subió esta lista.',
               action: canEdit
                   ? FilledButton.icon(
-                      onPressed: () => _edit(context, null, null),
+                      onPressed: () => _upload(context, ref),
                       icon: const Icon(Icons.add),
                       label: const Text('Subir lista'),
                     )
@@ -157,12 +159,62 @@ class DeckListPage extends ConsumerWidget {
     );
   }
 
-  Future<void> _edit(BuildContext context, DeckCards? cards, DeckList? saved) {
+  /// Subir la lista: el propio jugador puede partir de una de "Mis listas"
+  /// (se copia: cambiarla después no cambia la del torneo).
+  Future<void> _upload(BuildContext context, WidgetRef ref) async {
+    final mine = ref.read(permissionsProvider).playerId == target.playerId;
+    final db = ref.read(databaseProvider);
+    final lists = !mine
+        ? const <PlayerDeck>[]
+        : await loadMyDecks(db, target.playerId);
+    if (!context.mounted) return;
+    if (lists.isEmpty) {
+      await _edit(context, null, null);
+      return;
+    }
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text('¿Usas una de tus listas?', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+            for (final d in lists)
+              ListTile(
+                leading: const Icon(Icons.style_outlined),
+                title: Text(d.name),
+                subtitle: Text('Main ${cardsOfMine(d).main.length} · '
+                    'editada el ${DateFormat('dd/MM/yy').format(d.updatedAt.toLocal())}'),
+                onTap: () => Navigator.pop(ctx, d),
+              ),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('Empezar de cero'),
+              subtitle: const Text('Importar un .ydk o escribirla a mano'),
+              onTap: () => Navigator.pop(ctx, 'new'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !context.mounted) return;
+    if (picked is PlayerDeck) {
+      await _edit(context, cardsOfMine(picked), null, featured: picked.featuredCard);
+    } else {
+      await _edit(context, null, null);
+    }
+  }
+
+  Future<void> _edit(BuildContext context, DeckCards? cards, DeckList? saved, {int? featured}) {
     return Navigator.of(context).push(MaterialPageRoute<bool>(
       builder: (_) => DeckListEditorPage(
         target: target,
         initial: cards,
-        initialFeatured: saved?.featuredCard,
+        initialFeatured: saved?.featuredCard ?? featured,
         initialSecondary: saved?.secondaryCard,
         initialBackground: saved?.backgroundCard,
       ),

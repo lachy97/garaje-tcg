@@ -301,6 +301,30 @@ class DeckLists extends Table with SyncColumns {
       ];
 }
 
+/// v16: listas de mazo guardadas por cada jugador en su perfil ("Mis
+/// listas"), para consultarlas, decidir qué jugar y subir la suya si queda
+/// en el Top. Llegan del servidor (solo las propias; el administrador,
+/// todas) y se guardan con `POST /v1/my-decks`: este teléfono no las sube por
+/// la sincronización. Máximo 10 por jugador.
+@DataClassName('PlayerDeck')
+@TableIndex(name: 'idx_pdeck_player', columns: {#playerId})
+class PlayerDecks extends Table with SyncColumns {
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  /// Ficha del jugador (sin clave foránea: la ficha puede llegar después).
+  TextColumn get playerId => text()();
+  TextColumn get name => text()();
+
+  /// Arquetipo del catálogo (opcional).
+  TextColumn get deckId => text().nullable()();
+  TextColumn get mainDeck => text().withDefault(const Constant(''))();
+  TextColumn get extraDeck => text().withDefault(const Constant(''))();
+  TextColumn get sideDeck => text().withDefault(const Constant(''))();
+  IntColumn get featuredCard => integer().nullable()();
+  TextColumn get notes => text().nullable()();
+}
+
 // ───────────────────────────── Ranking ─────────────────────────────
 
 /// Puntos de ranking que un jugador obtuvo en un torneo terminado.

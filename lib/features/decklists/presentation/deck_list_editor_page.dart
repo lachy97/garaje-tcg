@@ -49,9 +49,23 @@ class DeckListEditorPage extends ConsumerStatefulWidget {
     this.initialFeatured,
     this.initialBackground,
     this.initialSecondary,
+    this.title,
+    this.header,
+    this.onSave,
   });
 
   final DeckListTarget target;
+
+  /// Título de la barra (por defecto "Lista de …").
+  final String? title;
+
+  /// Cabecera propia en lugar de la del torneo (p. ej. nombre y mazo de una
+  /// de "Mis listas").
+  final Widget? header;
+
+  /// Guardado propio (p. ej. "Mis listas"): true = guardada, se cierra el
+  /// editor. Sin él, se guarda como lista del torneo.
+  final Future<bool> Function(DeckCards cards, int? featured)? onSave;
   final DeckCards? initial;
   final int? initialFeatured;
   final int? initialBackground;
@@ -75,7 +89,7 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
     final t = widget.target;
     return Scaffold(
       appBar: AppBar(
-        title: NameTitle('Lista de ${t.playerName}'),
+        title: NameTitle(widget.title ?? 'Lista de ${t.playerName}'),
         actions: [
           IconButton(
             tooltip: 'Importar .ydk',
@@ -105,7 +119,7 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
                 child: ListView(
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    _Header(target: t),
+                    widget.header ?? _Header(target: t),
                     if (!_cards.isEmpty) ...[
                       const SectionLabel('Imagen principal'),
                       Padding(
@@ -376,6 +390,13 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
     final t = widget.target;
     int? inDeck(int? id) => id != null && _cards.total(id) > 0 ? id : null;
     final featured = inDeck(_featured);
+    if (widget.onSave != null) {
+      final ok = await widget.onSave!(_cards.copy(), featured);
+      if (!mounted) return;
+      setState(() => _saving = false);
+      if (ok) Navigator.pop(context, true);
+      return;
+    }
     if (!ref.read(permissionsProvider).savesDeckListsLocally) {
       await _saveOnServer(featured, inDeck);
       return;

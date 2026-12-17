@@ -35,6 +35,7 @@ const kDatabaseName = 'garaje_tcg';
     DeckSnapshots,
     Penalties,
     DeckLists,
+    PlayerDecks,
   ],
   daos: [PlayersDao, DecksDao, SeasonsDao, TournamentsDao, RankingDao],
 )
@@ -70,7 +71,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 15;
+  int get schemaVersion => 16;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -162,6 +163,11 @@ class AppDatabase extends _$AppDatabase {
           if (from < 15) {
             // v15: pausa del reloj de ronda
             await m.addColumn(rounds, rounds.timerPausedAt);
+          }
+          if (from < 16) {
+            // v16: "Mis listas" de cada jugador
+            await m.createTable(playerDecks);
+            await m.createIndex(idxPdeckPlayer);
           }
         },
         beforeOpen: (details) async {

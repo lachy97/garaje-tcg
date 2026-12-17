@@ -1,7 +1,7 @@
 // Fase 2: los teléfonos de los organizadores suben sus cambios y el servidor
 // guarda la copia principal. Gana el cambio más reciente; una fila solo la
 // puede cambiar quien la subió primero (o el administrador).
-import { ApiError } from './auth.js';
+import { ApiError, uuidv7 } from './auth.js';
 import { ControlService } from './control.js';
 import { cleanPhone, validateNickname, validatePhone } from './rules.js';
 
@@ -26,6 +26,9 @@ export const MAX_PUSH_ROWS = 500;
 const MAX_ROW_BYTES = 64 * 1024;
 
 /** Columnas que identifican una fila además del id (no se aceptan copias). */
+/** Listas guardadas por jugador ("Mis listas"). */
+export const MAX_MY_DECKS = 10;
+
 const NATURAL_KEYS = {
   decks: ['game', 'normalized_name'],
   points_scale_entries: ['top_cut_size', 'position_from'],
@@ -469,6 +472,10 @@ export class SyncService {
         // El organizador ve los datos de los jugadores (también el teléfono).
         if (r.id !== pid && !isOrganizer) for (const k of PRIVATE_PLAYER) if (k in o.data) o.data[k] = null;
         rows.set(key, o);
+      } else if (r.tbl === 'player_decks') {
+        // Listas guardadas de cada jugador: solo para él (el administrador
+        // las recibe todas, por soporte, en la rama de arriba).
+        if (pid && r.player_id === pid) rows.set(key, out(r));
       } else if (r.tournament_id && visible.has(r.tournament_id)) {
         const tid = r.tournament_id;
         const mine = owned.has(tid);
@@ -665,6 +672,98 @@ export class SyncService {
       .bind(community, id, JSON.stringify(data), changed, t.owner_id, me.id, now, tid, pid)
       .run();
     return { ok: true, id };
+  }
+
+  /**
+   * Lista de mazo guardada por un jugador en su perfil ("Mis listas"): para
+   * consultarla, decidir qué jugar y subirla si queda en el Top. Solo la ve
+   * él (y el administrador, por soporte). Como mucho [MAX_MY_DECKS].
+   * body: { id?, name, deckId?, main, extra, side, featuredCard?, notes? }
+   * (códigos separados por comas, como en la app). Sin id: lista nueva.
+   */
+  async saveMyDeck(token, body) {
+    const me = await this.auth.authenticate(token);
+    const community = me.community_id;
+    const pid = me.player_id;
+    if (!pid) throw bad('Tu cuenta aún no tiene ficha de jugador.');
+    const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ').slice(0, 40) : '';
+    if (!name) throw bad('Ponle un nombre a la lista.');
+    const codes = (v) => String(v ?? '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,10}$/.test(x)).slice(0, 120).join(',');
+    const card = (v) => (v == null || !/^\d{1,10}$/.test(String(v)) ? null : Number(v));
+    const main = codes(body?.main);
+    const extra = codes(body?.extra);
+    const side = codes(body?.side);
+    if (!main && !extra && !side) throw bad('La lista está vacía.');
+    const deckId = typeof body?.deckId === 'string' && body.deckId.length <= 64 ? body.deckId : null;
+    const notes = typeof body?.notes === 'string' && body.notes.trim() ? body.notes.trim().slice(0, 500) : null;
+    const reqId = typeof body?.id === 'string' && body.id ? body.id.slice(0, 64) : null;
+    const old = reqId
+      ? await this.db
+          .prepare("SELECT data, changed_at, player_id, deleted FROM sync_rows WHERE community_id = ? AND tbl = 'player_decks' AND id = ?")
+          .bind(community, reqId)
+          .first()
+      : null;
+    if (old && old.player_id !== pid) throw new ApiError(403, 'Esa lista no es tuya.');
+    if (!old || old.deleted) {
+      const n = await this.db
+        .prepare("SELECT COUNT(*) AS n FROM sync_rows WHERE community_id = ? AND tbl = 'player_decks' AND player_id = ? AND deleted = 0")
+        .bind(community, pid)
+        .first();
+      if (Number(n?.n ?? 0) >= MAX_MY_DECKS) {
+        throw bad(`Puedes guardar como mucho ${MAX_MY_DECKS} listas. Borra alguna para guardar otra.`);
+      }
+    }
+    const now = this.auth.now();
+    const iso = new Date(now).toISOString();
+    const prev = old?.data ? JSON.parse(old.data) : null;
+    const id = reqId && old ? reqId : uuidv7(now);
+    const data = {
+      id,
+      created_at: typeof prev?.created_at === 'string' ? prev.created_at : iso,
+      updated_at: iso,
+      deleted_at: null,
+      player_id: pid,
+      name,
+      deck_id: deckId,
+      main_deck: main,
+      extra_deck: extra,
+      side_deck: side,
+      featured_card: card(body?.featuredCard),
+      notes,
+    };
+    await this.db
+      .prepare(
+        `INSERT INTO sync_rows (community_id, tbl, id, data, deleted, changed_at, seq, owner_id, updated_by, received_at, tournament_id, player_id)
+         VALUES (?1, 'player_decks', ?2, ?3, 0, ?4, (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_rows WHERE community_id = ?1), ?5, ?5, ?6, NULL, ?7)
+         ON CONFLICT (community_id, tbl, id) DO UPDATE SET
+           data = excluded.data, deleted = 0, changed_at = excluded.changed_at, seq = excluded.seq,
+           updated_by = excluded.updated_by, received_at = excluded.received_at`,
+      )
+      .bind(community, id, JSON.stringify(data), Math.max(now, Number(old?.changed_at ?? 0) + 1), me.id, now, pid)
+      .run();
+    return { ok: true, id };
+  }
+
+  /** Borra una de "Mis listas" (solo su jugador). */
+  async deleteMyDeck(token, id) {
+    const me = await this.auth.authenticate(token);
+    const community = me.community_id;
+    const old = await this.db
+      .prepare("SELECT changed_at, player_id, deleted FROM sync_rows WHERE community_id = ? AND tbl = 'player_decks' AND id = ?")
+      .bind(community, String(id))
+      .first();
+    if (!old || old.deleted) return { ok: true };
+    if (!me.player_id || old.player_id !== me.player_id) throw new ApiError(403, 'Esa lista no es tuya.');
+    const now = this.auth.now();
+    await this.db
+      .prepare(
+        `UPDATE sync_rows SET data = NULL, deleted = 1, changed_at = ?1, updated_by = ?2, received_at = ?3,
+                seq = (SELECT COALESCE(MAX(seq), 0) + 1 FROM sync_rows WHERE community_id = ?4)
+          WHERE community_id = ?4 AND tbl = 'player_decks' AND id = ?5`,
+      )
+      .bind(Math.max(now, Number(old.changed_at ?? 0) + 1), me.id, now, community, String(id))
+      .run();
+    return { ok: true };
   }
 
   /**

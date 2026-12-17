@@ -6,7 +6,7 @@ import { PlayService } from './play.js';
 import { RegistrationService } from './registrations.js';
 import { SyncService } from './sync.js';
 
-export const VERSION = '1.25.0';
+export const VERSION = '1.26.0';
 
 /** La versión web (iPhone) llama desde otro dominio: se permite (las
  *  sesiones van en la cabecera Authorization, no en cookies). */
@@ -141,6 +141,10 @@ async function route(request, env, opts) {
         case '/v1/play/penalty': return json(await play.penalty(token, body));
       }
       if (path === '/v1/decklists') return json(await sync.saveDeckList(token, body));
+      // Mis listas (perfil del jugador).
+      if (path === '/v1/my-decks') return json(await sync.saveMyDeck(token, body));
+      const md = path.match(/^\/v1\/my-decks\/([^/]+)\/delete$/);
+      if (md) return json(await sync.deleteMyDeck(token, decodeURIComponent(md[1])));
       if (path === '/v1/admin/app-version') return json(await setMinAppBuild(env, auth, token, body));
       if (path === '/v1/admin/tournaments/rename') return json(await sync.renameTournaments(token, body));
       // Nombre, apodo y teléfono de la propia cuenta (y de su ficha).

@@ -19,6 +19,10 @@ const kSyncTables = [
   'deck_lists',
 ];
 
+/// Tablas que solo se bajan del servidor (sin disparadores: este teléfono no
+/// las sube; se guardan con su propia ruta del servidor).
+const kPullOnlyTables = ['player_decks'];
+
 /// Milisegundos actuales en SQL.
 const _nowMs = "CAST((julianday('now') - 2440587.5) * 86400000 AS INTEGER)";
 
