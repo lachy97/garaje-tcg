@@ -292,7 +292,7 @@ Future<void> openMyDeckEditor(
       onSave: (cards, featured) async {
         // El nombre de la lista es el del mazo (de la base de mazos).
         final name = meta.deckName?.trim() ?? '';
-        if (meta.deckId == null || name.isEmpty) {
+        if (name.isEmpty) {
           showMessage(ctx, 'Elige el mazo de la lista.', error: true);
           return false;
         }
@@ -363,12 +363,18 @@ class _MyDeckHeaderState extends ConsumerState<_MyDeckHeader> {
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: () async {
-              final id = await showDeckPicker(context, current: m.deckId);
-              if (id == null || !mounted) return;
-              final picked = (ref.read(decksProvider).value ?? const <Deck>[]).where((d) => d.id == id).firstOrNull;
+              // El selector devuelve el NOMBRE del mazo (no su id).
+              final name = await showDeckPicker(context, current: deck?.name ?? m.deckName);
+              if (name == null || !mounted) return;
+              // Buscado en la base (también un mazo recién añadido).
+              final key = name.trim().replaceAll(RegExp(r'\s+'), ' ').toLowerCase();
+              final picked = (await ref.read(databaseProvider).select(ref.read(databaseProvider).decks).get())
+                  .where((d) => d.deletedAt == null && d.normalizedName == key)
+                  .firstOrNull;
+              if (!mounted) return;
               setState(() {
-                m.deckId = id;
-                m.deckName = picked?.name ?? m.deckName;
+                m.deckId = picked?.id;
+                m.deckName = picked?.name ?? name.trim();
               });
             },
             icon: deck == null

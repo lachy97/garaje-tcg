@@ -7,7 +7,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:garaje_tcg/core/db/app_database.dart';
 import 'package:garaje_tcg/core/db/database_provider.dart';
+import 'package:garaje_tcg/features/decklists/data/card_images.dart';
 import 'package:garaje_tcg/features/decklists/data/my_decks.dart';
+import 'package:garaje_tcg/features/decklists/domain/card_db.dart';
 import 'package:garaje_tcg/features/decklists/domain/deck_list.dart';
 import 'package:garaje_tcg/features/decklists/presentation/my_decks_tab.dart';
 
@@ -81,5 +83,62 @@ void main() {
     expect(tester.getTopLeft(find.text('Vieja')).dy > tester.getTopLeft(find.text('Nueva').last).dy, isTrue);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('elegir el mazo en una lista nueva y guardar no dice "Elige el mazo" (17/12)', (tester) async {
+    late AppDatabase db;
+    try {
+      db = AppDatabase(NativeDatabase.memory());
+      await tester.runAsync(() => db.customSelect('SELECT 1').get());
+    } catch (e) {
+      stderr.writeln('SQLite no disponible, prueba omitida: $e');
+      return;
+    }
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> settle() async {
+      for (var i = 0; i < 12; i++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        databaseProvider.overrideWithValue(db),
+        cardDbProvider.overrideWith((ref) async => CardDb([
+              const YgoCard(id: 1, name: 'Carta Uno', frame: 'effect', limit: 3),
+            ])),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => TextButton(
+              onPressed: () => openMyDeckEditor(context, ref,
+                  playerId: 'p1',
+                  playerName: 'Ana',
+                  start: MyDeckDraft(name: '', cards: DeckCards(main: [1, 1, 1]))),
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('abrir'));
+    await settle();
+    await tester.tap(find.text('Elegir mazo *'));
+    await settle();
+    await tester.tap(find.text('Blackwing').first);
+    await settle();
+    expect(find.text('Elegir mazo *'), findsNothing);
+    expect(find.text('Blackwing'), findsWidgets);
+    await tester.tap(find.text('Guardar'));
+    await settle();
+    expect(find.text('Elige el mazo de la lista.'), findsNothing);
+    // Sin servidor en la prueba: no se puede guardar (y queda el borrador).
+    expect(find.textContaining('Necesitas conexión'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 }
