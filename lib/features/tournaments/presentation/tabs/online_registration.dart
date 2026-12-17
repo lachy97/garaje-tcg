@@ -12,6 +12,7 @@ import '../../../../core/notify/app_notifier.dart';
 import '../../../../core/registrations/registrations.dart';
 import '../../../../core/sync/control.dart';
 import '../../../../core/sync/sync_service.dart';
+import '../../../account/link_warning.dart';
 import '../../../players/presentation/players_page.dart' show playersProvider;
 import '../../../../core/utils/search.dart';
 
@@ -542,6 +543,9 @@ class _PickPlayerState extends ConsumerState<_PickPlayer> {
             matchesSearch(q, [p.nickname, p.fullName]))
           p,
     ];
+    final history = ref.watch(playerHistoryProvider).value ?? const {};
+    // Ya hay una ficha con ese nombre: puede ser otra persona (14/12), así que
+    // crear una nueva sigue a mano.
     final exact = players.any((p) => p.nickname.toLowerCase() == r.nickname.toLowerCase());
     return Column(
       children: [
@@ -562,15 +566,16 @@ class _PickPlayerState extends ConsumerState<_PickPlayer> {
             onChanged: (_) => setState(() {}),
           ),
         ),
-        if (!exact)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: OutlinedButton.icon(
-              onPressed: _create,
-              icon: const Icon(Icons.person_add_alt),
-              label: Text('Es nuevo: crear ficha «${r.nickname}»'),
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: OutlinedButton.icon(
+            onPressed: _create,
+            icon: const Icon(Icons.person_add_alt),
+            label: Text(exact
+                ? 'Es otra persona: crear ficha nueva «${r.nickname}»'
+                : 'Es nuevo: crear ficha «${r.nickname}»'),
           ),
+        ),
         Expanded(
           child: list.isEmpty
               ? const Center(child: Text('Ninguna ficha coincide'))
@@ -580,8 +585,18 @@ class _PickPlayerState extends ConsumerState<_PickPlayer> {
                       ListTile(
                         leading: const Icon(Icons.person_outline),
                         title: Text(p.nickname),
-                        subtitle: p.fullName == null ? null : Text(p.fullName!),
-                        onTap: () => Navigator.pop(context, p.id),
+                        subtitle: Text([
+                          if (p.fullName != null) '«${p.fullName}»',
+                          historyLabel(history[p.id]),
+                        ].join(' · ')),
+                        onTap: () async {
+                          // Ficha con torneos: solo si es la misma persona.
+                          final ok = await confirmLinkHistory(context, ref.read(databaseProvider),
+                              playerId: p.id,
+                              playerName: p.nickname,
+                              accountLabel: '${r.nickname} (@${r.username})');
+                          if (ok && context.mounted) Navigator.pop(context, p.id);
+                        },
                       ),
                   ],
                 ),
