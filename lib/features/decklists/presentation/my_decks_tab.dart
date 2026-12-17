@@ -7,12 +7,16 @@ import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/auth/account.dart';
 import '../../../core/db/app_database.dart';
+import '../../../core/db/database_provider.dart';
 import '../../decks/presentation/deck_image.dart';
 import '../../decks/presentation/deck_picker.dart';
 import '../../decks/presentation/decks_page.dart' show decksProvider;
 import '../data/card_images.dart';
 import '../data/my_decks.dart';
+import '../domain/deck_list.dart';
+import 'card_image.dart';
 import 'deck_list_editor_page.dart';
+import 'deck_list_page.dart' show DeckCardGrid;
 import 'deck_list_export.dart';
 
 /// "Mis listas" (pestaña del perfil): las listas de mazo que guarda el
@@ -82,79 +86,82 @@ class MyDecksTab extends ConsumerWidget {
                 list: d,
                 deck: d.deckId == null ? null : decks[d.deckId],
                 editable: editable,
-                onTap: editable
-                    ? () => openMyDeckEditor(context, ref, playerId: playerId, playerName: playerName, existing: d)
-                    : () => _share(context, ref, d, decks[d.deckId]?.name),
-                onAction: (a) => _action(context, ref, a, d, decks[d.deckId]?.name, full),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => MyDeckViewPage(
+                      id: d.id, playerId: playerId, playerName: playerName, editable: editable),
+                )),
+                onAction: (a) => myDeckAction(context, ref,
+                    action: a, list: d, playerId: playerId, playerName: playerName),
               ),
           ],
         );
       },
     );
   }
+}
 
-  Future<void> _action(
-      BuildContext context, WidgetRef ref, String a, PlayerDeck d, String? deckName, bool full) async {
-    switch (a) {
-      case 'edit':
-        await openMyDeckEditor(context, ref, playerId: playerId, playerName: playerName, existing: d);
-      case 'copy':
-        if (full) {
-          showMessage(context, 'Puedes guardar como mucho $kMaxMyDecks listas. Borra alguna para guardar otra.',
-              error: true);
-          return;
-        }
-        await openMyDeckEditor(context, ref,
-            playerId: playerId,
-            playerName: playerName,
-            start: MyDeckDraft(
-              name: _copyName(d.name),
-              deckId: d.deckId,
-              cards: cardsOfMine(d),
-              featured: d.featuredCard,
-              notes: d.notes,
-            ));
-      case 'share':
-        await _share(context, ref, d, deckName);
-      case 'delete':
-        final ok = await confirmDialog(context,
-            title: 'Borrar «${d.name}»',
-            message: 'Se borra esta lista guardada. No se puede deshacer.',
-            confirm: 'Borrar',
-            danger: true);
-        if (!ok || !context.mounted) return;
-        await runGuarded(context, () => ref.read(myDecksApiProvider).delete(d.id), success: 'Lista borrada');
-    }
-  }
-
-  static String _copyName(String name) {
-    final n = '$name (copia)';
-    return n.length > 40 ? n.substring(0, 40) : n;
-  }
-
-  Future<void> _share(BuildContext context, WidgetRef ref, PlayerDeck d, String? deckName) async {
-    final option = await askDeckListShare(context);
-    if (option == null || !context.mounted) return;
-    await shareDeckLists(
-      context,
-      option: option,
-      lists: [
-        (
-          target: DeckListTarget(
-            tournamentId: '',
-            tournamentName: d.name,
-            date: d.updatedAt,
-            playerId: playerId,
-            playerName: playerName,
-            deckName: deckName ?? d.name,
+/// Acciones de una de "Mis listas" (desde la lista o desde su vista).
+Future<void> myDeckAction(
+  BuildContext context,
+  WidgetRef ref, {
+  required String action,
+  required PlayerDeck list,
+  required String playerId,
+  required String playerName,
+}) async {
+  final d = list;
+  switch (action) {
+    case 'edit':
+      await openMyDeckEditor(context, ref, playerId: playerId, playerName: playerName, existing: d);
+    case 'copy':
+      final count = (await loadMyDecks(ref.read(databaseProvider), playerId)).length;
+      if (!context.mounted) return;
+      if (count >= kMaxMyDecks) {
+        showMessage(context, 'Puedes guardar como mucho $kMaxMyDecks listas. Borra alguna para guardar otra.',
+            error: true);
+        return;
+      }
+      await openMyDeckEditor(context, ref,
+          playerId: playerId,
+          playerName: playerName,
+          start: MyDeckDraft(
+            name: d.name,
+            deckId: d.deckId,
+            cards: cardsOfMine(d),
+            featured: d.featuredCard,
+            notes: d.notes,
+          ));
+    case 'share':
+      final option = await askDeckListShare(context);
+      if (option == null || !context.mounted) return;
+      await shareDeckLists(
+        context,
+        option: option,
+        lists: [
+          (
+            target: DeckListTarget(
+              tournamentId: '',
+              tournamentName: 'Lista guardada',
+              date: d.updatedAt,
+              playerId: playerId,
+              playerName: playerName,
+              deckName: d.name,
+            ),
+            cards: cardsOfMine(d),
+            featured: d.featuredCard,
           ),
-          cards: cardsOfMine(d),
-          featured: d.featuredCard,
-        ),
-      ],
-      db: ref.read(cardDbProvider).value,
-      store: ref.read(cardImageStoreProvider),
-    );
+        ],
+        db: ref.read(cardDbProvider).value,
+        store: ref.read(cardImageStoreProvider),
+      );
+    case 'delete':
+      final ok = await confirmDialog(context,
+          title: 'Borrar «${d.name}»',
+          message: 'Se borra esta lista guardada. No se puede deshacer.',
+          confirm: 'Borrar',
+          danger: true);
+      if (!ok || !context.mounted) return;
+      await runGuarded(context, () => ref.read(myDecksApiProvider).delete(d.id), success: 'Lista borrada');
   }
 }
 
@@ -193,7 +200,7 @@ class _MyDeckCard extends StatelessWidget {
               children: [
                 Text(list.name, style: const TextStyle(fontWeight: FontWeight.w800)),
                 Text(
-                  [if (deck != null) deck!.name, counts].join(' · '),
+                  [if (deck != null && deck!.name != list.name) deck!.name, counts].join(' · '),
                   style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
                 ),
                 Text(
@@ -264,8 +271,8 @@ Future<void> openMyDeckEditor(
   }
   if (!context.mounted) return;
   final meta = MyDeckMeta(
-    name: from?.name ?? '',
     deckId: from?.deckId,
+    deckName: from?.deckId == null ? null : from?.name,
     notes: from?.notes ?? '',
   );
   final id = existing?.id;
@@ -283,9 +290,10 @@ Future<void> openMyDeckEditor(
       initialFeatured: from?.featured,
       header: _MyDeckHeader(meta: meta),
       onSave: (cards, featured) async {
-        final name = meta.name.text.trim();
-        if (name.isEmpty) {
-          showMessage(ctx, 'Ponle un nombre a la lista.', error: true);
+        // El nombre de la lista es el del mazo (de la base de mazos).
+        final name = meta.deckName?.trim() ?? '';
+        if (meta.deckId == null || name.isEmpty) {
+          showMessage(ctx, 'Elige el mazo de la lista.', error: true);
           return false;
         }
         final d = MyDeckDraft(
@@ -317,20 +325,16 @@ Future<void> openMyDeckEditor(
   meta.dispose();
 }
 
-/// Nombre, mazo y notas de una de "Mis listas" (mientras se edita).
+/// Mazo y notas de una de "Mis listas" (mientras se edita). La lista se
+/// llama como el mazo elegido y lleva su imagen.
 class MyDeckMeta {
-  MyDeckMeta({required String name, this.deckId, required String notes})
-      : name = TextEditingController(text: name),
-        notes = TextEditingController(text: notes);
+  MyDeckMeta({this.deckId, this.deckName, required String notes}) : notes = TextEditingController(text: notes);
 
-  final TextEditingController name;
   final TextEditingController notes;
   String? deckId;
+  String? deckName;
 
-  void dispose() {
-    name.dispose();
-    notes.dispose();
-  }
+  void dispose() => notes.dispose();
 }
 
 class _MyDeckHeader extends ConsumerStatefulWidget {
@@ -348,32 +352,35 @@ class _MyDeckHeaderState extends ConsumerState<_MyDeckHeader> {
     final m = widget.meta;
     final decks = ref.watch(decksProvider).value ?? const <Deck>[];
     final deck = decks.where((d) => d.id == m.deckId).firstOrNull;
+    // Mazo renombrado: el nombre de la lista lo sigue.
+    if (deck != null) m.deckName = deck.name;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: m.name,
-            maxLength: 40,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'Nombre de la lista',
-              hintText: 'Ej.: Blackwing v2 anti-Frog',
-              prefixIcon: Icon(Icons.label_outline),
-            ),
-          ),
-          const SizedBox(height: 4),
+          // Mazo de la base de mazos (obligatorio): da el nombre y la imagen.
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(kFilterHeight)),
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
             onPressed: () async {
               final id = await showDeckPicker(context, current: m.deckId);
-              if (id != null && mounted) setState(() => m.deckId = id);
+              if (id == null || !mounted) return;
+              final picked = (ref.read(decksProvider).value ?? const <Deck>[]).where((d) => d.id == id).firstOrNull;
+              setState(() {
+                m.deckId = id;
+                m.deckName = picked?.name ?? m.deckName;
+              });
             },
             icon: deck == null
                 ? const Icon(Icons.style_outlined)
-                : DeckImage(path: deck.imagePath, name: deck.name, width: 24),
-            label: Text(deck == null ? 'Elegir mazo (opcional)' : deck.name),
+                : DeckImage(path: deck.imagePath, name: deck.name, width: 36),
+            label: Text(deck == null ? 'Elegir mazo *' : deck.name,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 4, 4, 8),
+            child: Text('La lista se llama como el mazo y lleva su imagen.',
+                style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
           ),
           const SizedBox(height: 12),
           TextField(
@@ -388,6 +395,136 @@ class _MyDeckHeaderState extends ConsumerState<_MyDeckHeader> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ───────────────────────── Vista ─────────────────────────
+
+/// Una de "Mis listas": la carta principal y las cartas en cuadrícula (una
+/// imagen por copia). Editar abre el editor en formato lista (+ / −).
+class MyDeckViewPage extends ConsumerWidget {
+  const MyDeckViewPage({
+    super.key,
+    required this.id,
+    required this.playerId,
+    required this.playerName,
+    required this.editable,
+  });
+
+  final String id;
+  final String playerId;
+  final String playerName;
+  final bool editable;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(myDecksProvider(playerId));
+    final list = all.value?.where((d) => d.id == id).firstOrNull;
+    final cardDb = ref.watch(cardDbProvider).value;
+    final decks = ref.watch(decksProvider).value ?? const <Deck>[];
+    void act(String a) =>
+        myDeckAction(context, ref, action: a, list: list!, playerId: playerId, playerName: playerName);
+    return Scaffold(
+      appBar: AppBar(
+        title: NameTitle(list?.name ?? 'Lista'),
+        actions: [
+          if (list != null) ...[
+            if (editable)
+              IconButton(tooltip: 'Editar', icon: const Icon(Icons.edit_outlined), onPressed: () => act('edit')),
+            IconButton(
+                tooltip: 'Compartir (imagen o .ydk)', icon: const Icon(Icons.share), onPressed: () => act('share')),
+            if (editable)
+              PopupMenuButton<String>(
+                tooltip: 'Más',
+                onSelected: (a) async {
+                  await myDeckAction(context, ref, action: a, list: list, playerId: playerId, playerName: playerName);
+                  // Borrada: se vuelve a la lista.
+                  if (a == 'delete' && context.mounted) {
+                    final still = (await loadMyDecks(ref.read(databaseProvider), playerId)).any((d) => d.id == id);
+                    if (!still && context.mounted) Navigator.of(context).maybePop();
+                  }
+                },
+                itemBuilder: (_) => [
+                  const PopupMenuItem(value: 'copy', child: Text('Duplicar')),
+                  PopupMenuItem(value: 'delete', child: Text('Borrar', style: TextStyle(color: AppColors.loss))),
+                ],
+              ),
+          ],
+        ],
+      ),
+      body: AsyncView(
+        value: all,
+        builder: (_) {
+          if (list == null) {
+            return const EmptyState(icon: Icons.style_outlined, title: 'Esta lista ya no existe');
+          }
+          if (cardDb == null) return const Center(child: CircularProgressIndicator());
+          final cards = cardsOfMine(list);
+          final deck = decks.where((d) => d.id == list.deckId).firstOrNull;
+          final featured = list.featuredCard == null ? null : cardDb.byId(list.featuredCard!);
+          return ListView(
+            padding: const EdgeInsets.only(bottom: 40),
+            children: [
+              NeonCard(
+                child: Row(
+                  children: [
+                    if (featured != null)
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: CardImage(id: featured.id, name: featured.name, size: CardImageSize.art, width: 110),
+                      )
+                    else
+                      DeckImage(path: deck?.imagePath, name: list.name, width: 72),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              if (featured != null) ...[
+                                DeckImage(path: deck?.imagePath, name: list.name, width: 28),
+                                const SizedBox(width: 8),
+                              ],
+                              Expanded(
+                                child: Text(list.name,
+                                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Main ${cards.main.length} · Extra ${cards.extra.length} · Side ${cards.side.length}',
+                            style: TextStyle(fontSize: 12, color: AppColors.textSecondary),
+                          ),
+                          Text('Editada el ${DateFormat('dd/MM/yy').format(list.updatedAt.toLocal())}',
+                              style: TextStyle(fontSize: 12, color: AppColors.textSecondary)),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (list.notes != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text(list.notes!, style: TextStyle(color: AppColors.textSecondary)),
+                ),
+              for (final w in validateDeck(cards, cardDb))
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
+                  child: Text('⚠ $w', style: TextStyle(fontSize: 12, color: AppColors.draw)),
+                ),
+              for (final s in DeckSection.values)
+                if (cards.of(s).isNotEmpty) ...[
+                  SectionLabel('${s.label} (${cards.of(s).length})'),
+                  DeckCardGrid(rows: groupedSection(cards, s, cardDb)),
+                ],
+            ],
+          );
+        },
       ),
     );
   }

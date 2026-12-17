@@ -150,7 +150,7 @@ class DeckListPage extends ConsumerWidget {
               for (final s in DeckSection.values)
                 if (cards.of(s).isNotEmpty) ...[
                   SectionLabel('${s.label} (${cards.of(s).length})'),
-                  _Grid(rows: groupedSection(cards, s, cardDb)),
+                  DeckCardGrid(rows: groupedSection(cards, s, cardDb)),
                 ],
             ],
           );
@@ -234,8 +234,8 @@ class DeckListPage extends ConsumerWidget {
 }
 
 /// Cartas de la sección, una imagen por copia (3 copias = 3 cartas).
-class _Grid extends StatelessWidget {
-  const _Grid({required this.rows});
+class DeckCardGrid extends StatelessWidget {
+  const DeckCardGrid({super.key, required this.rows});
 
   final List<(YgoCard, int)> rows;
 
