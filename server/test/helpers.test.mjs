@@ -84,3 +84,15 @@ test('ayudante: confirma resultados en los torneos en juego (no su mesa) y no ve
   assert.equal(rows.find((x) => x.id === 'm2').data.deck1_id, 'dY');
   assert.equal(rows.find((x) => x.id === 'm2').data.deck2_id, null);
 });
+
+test('hora de la comunidad (Cuba): verano, invierno y la excepción 2026-2027', async () => {
+  const { communityWallToMs, communityOffsetMinutes } = await import('../src/rules.js');
+  const iso = (s) => new Date(communityWallToMs(s)).toISOString();
+  assert.equal(iso('2026-07-01T14:00:00.000Z'), '2026-07-01T18:00:00.000Z'); // verano
+  assert.equal(iso('2026-01-10T14:00:00.000Z'), '2026-01-10T19:00:00.000Z'); // invierno
+  assert.equal(iso('2026-12-20T11:00:00.000 -05:00'), '2026-12-20T15:00:00.000Z'); // sin atrasar en nov. 2026
+  assert.equal(iso('2027-12-01T14:00:00.000Z'), '2027-12-01T19:00:00.000Z'); // de vuelta a UTC-5
+  assert.equal(communityOffsetMinutes(Date.UTC(2026, 2, 8, 4, 59)), -300);
+  assert.equal(communityOffsetMinutes(Date.UTC(2026, 2, 8, 5, 0)), -240);
+  assert.equal(communityWallToMs('basura'), null);
+});

@@ -151,7 +151,7 @@ class _OpenTournamentCardState extends ConsumerState<_OpenTournamentCard> {
     final status = r?.status;
     final date = t.date == null ? '' : '${formatStart(t.date!)} · ';
     // Pasada la hora de inicio: ni pedir plaza ni darse de baja.
-    final started = t.date != null && hasStartTime(t.date!) && !DateTime.now().isBefore(t.date!);
+    final started = t.date != null && hasStartTime(t.date!) && startPassed(t.date!);
     final info = '$date${t.swissRounds ?? '?'} rondas · '
         '${t.topCutSize == 0 ? 'sin Top' : 'Top ${t.topCutSize}'} · '
         '${t.capacity == null ? '${t.enrolled} inscrito(s)' : '${t.enrolled}/${t.capacity} plazas'}';

@@ -36,7 +36,7 @@ Future<bool> fixChainBlackwing(AppDatabase db) async {
   final dao = db.tournamentsDao;
   final tournaments = await (db.select(db.tournaments)..where((t) => t.deletedAt.isNull())).get();
   final day = tournaments.where((t) {
-    final d = t.date.toLocal();
+    final d = t.date;
     return d.year == 2026 && d.month == 11 && d.day == 8;
   }).toList();
   if (day.isEmpty) return false;

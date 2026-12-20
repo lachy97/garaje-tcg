@@ -6,7 +6,7 @@ import { PlayService } from './play.js';
 import { RegistrationService } from './registrations.js';
 import { SyncService } from './sync.js';
 
-export const VERSION = '1.26.0';
+export const VERSION = '1.27.0';
 
 /** La versión web (iPhone) llama desde otro dominio: se permite (las
  *  sesiones van en la cabecera Authorization, no en cookies). */
@@ -14,6 +14,8 @@ const CORS_BASE = {
   'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers': 'authorization, content-type, x-app-build, x-device-id, x-device-name',
   'access-control-max-age': '86400',
+  // La web lee la hora del servidor (la app la usa como hora de referencia).
+  'access-control-expose-headers': 'x-server-time',
   vary: 'Origin',
 };
 
@@ -61,6 +63,9 @@ export async function handle(request, env, opts) {
   const res = await route(request, env, opts);
   const origin = allowedOrigin(request.headers.get('origin'));
   res.headers.set('vary', 'Origin');
+  // Hora del servidor (ms): la app la usa en lugar del reloj del teléfono,
+  // que en muchos teléfonos está desfasado una hora (zona horaria vieja).
+  res.headers.set('x-server-time', String((opts?.now ?? Date.now)()));
   if (origin) {
     for (const [k, v] of Object.entries(CORS_BASE)) res.headers.set(k, v);
     res.headers.set('access-control-allow-origin', origin);

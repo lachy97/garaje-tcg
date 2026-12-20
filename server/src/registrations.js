@@ -4,6 +4,7 @@
 // del organizador, que es el dueño del torneo; el servidor solo guarda las
 // solicitudes y su estado.
 import { ApiError, syncLinkedPlayer } from './auth.js';
+import { communityWallToMs } from './rules.js';
 
 const bad = (m) => new ApiError(400, m);
 const DECK_MAX = 60;
@@ -26,13 +27,14 @@ export class RegistrationService {
     return { id: r.id, owner: r.owner_id, data: JSON.parse(r.data) };
   }
 
-  /** Hora de inicio del torneo (ms) o null. La app guarda la fecha en
-   *  segundos desde 1970 (con la hora de inicio). */
+  /** Hora de inicio del torneo (ms) o null. */
   static startMs(t) {
     const d = t.data.date;
     if (typeof d === 'number' && d > 0) return d * 1000;
-    const p = typeof d === 'string' ? Date.parse(d) : NaN;
-    return Number.isFinite(p) ? p : null;
+    // Hora de pared de la comunidad (lo que escribió el organizador). Antes
+    // se usaba Date.parse, que no entiende "… -05:00" (con espacio) y nunca
+    // cerraba la inscripción por la hora.
+    return typeof d === 'string' ? communityWallToMs(d) : null;
   }
 
   started(t) {

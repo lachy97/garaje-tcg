@@ -21,6 +21,7 @@ import 'play_alerts.dart';
 import 'round_timer.dart';
 import 'standings_tab.dart' show tournamentDecksVisible;
 import 'sync_freshness.dart';
+import '../top_cut_bracket_page.dart';
 
 /// Rondas: configuración (rondas Swiss / Top Cut), pairings, reporte de
 /// resultados y botón para avanzar el torneo.
@@ -123,6 +124,18 @@ class _RoundsTabState extends ConsumerState<RoundsTab> {
                             scrollDirection: Axis.horizontal,
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             children: [
+                              // Cuadro del Top Cut (brackets), en cuanto empieza.
+                              if (roundList.any((r) => r.phase == RoundPhase.topCut))
+                                Padding(
+                                  padding: const EdgeInsets.only(right: 8),
+                                  child: ActionChip(
+                                    avatar: Icon(Icons.account_tree_outlined, size: 18, color: AppColors.neon),
+                                    label: const Text('Cuadro'),
+                                    onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                                      builder: (_) => TopCutBracketPage(tournament: t),
+                                    )),
+                                  ),
+                                ),
                               for (final r in roundList)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),

@@ -280,3 +280,17 @@ test('árbitro: uno por torneo, se elige antes de empezar y no juega', async () 
   assert.equal((await call('POST', `/v1/tournaments/t1/judges/${zoe.account.id}/remove`, null, org.token)).status, 400);
   void ana;
 });
+
+test('hora de inicio escrita como hora de Cuba, sin importar la zona del teléfono (20/12)', async () => {
+  const { call, state, ana, tour } = await setup();
+  // 09:00 en Cuba el 11/11/2026 (sigue en UTC-4: no se atrasó la hora) =
+  // 13:00 UTC. El teléfono del organizador guardó "-05:00" (zona vieja).
+  await tour({ online_registration: 1, auto_accept: 0, date: '2026-11-11T09:00:00.000 -05:00' });
+  state.now = Date.UTC(2026, 10, 11, 12, 30); // 08:30 en Cuba: se puede pedir plaza
+  const r = await call('POST', '/v1/registrations', { tournamentId: 't1', deckName: 'Zombie' }, ana.token);
+  assert.equal(r.status, 200);
+  state.now = Date.UTC(2026, 10, 11, 13, 1); // 09:01 en Cuba: ya empezó
+  const c = await call('POST', `/v1/registrations/${r.data.registration.id}/cancel`, {}, ana.token);
+  assert.equal(c.status, 400);
+  assert.match(c.data.error, /empezó/);
+});

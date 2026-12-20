@@ -5,6 +5,7 @@ import '../auth/auth_providers.dart';
 import '../auth/http_auth_api.dart';
 import '../db/app_database.dart';
 import '../sync/sync_service.dart';
+import '../time/community_time.dart';
 
 /// Estado de una solicitud de inscripción desde la app.
 enum RegistrationStatus {
@@ -99,9 +100,10 @@ class OpenTournament {
   factory OpenTournament.fromJson(Map<String, Object?> j) {
     // Las fechas de la base local se guardan en segundos desde 1970.
     final raw = j['date'];
+    // Hora de pared de la comunidad (los números que escribió el organizador).
     final date = raw is num
-        ? DateTime.fromMillisecondsSinceEpoch(raw.toInt() * 1000)
-        : DateTime.tryParse('$raw');
+        ? communityWall(DateTime.fromMillisecondsSinceEpoch(raw.toInt() * 1000, isUtc: true))
+        : parseCommunityWall(raw);
     return OpenTournament(
       id: j['id']! as String,
       name: (j['name'] as String?) ?? '',

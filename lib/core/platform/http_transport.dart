@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import '../auth/auth_api.dart';
+import '../time/community_time.dart';
 
 /// Envío HTTP en Android (dart:io): el mismo que se usaba antes.
 class HttpTransport {
@@ -20,6 +21,7 @@ class HttpTransport {
     Duration timeout,
   ) async {
     try {
+      final sent = DateTime.now();
       final req = await _client.openUrl(method, uri).timeout(timeout);
       headers.forEach(req.headers.set);
       if (body != null) {
@@ -27,6 +29,9 @@ class HttpTransport {
         req.add(utf8.encode(body));
       }
       final res = await req.close().timeout(timeout);
+      // Hora del servidor: la de referencia de la app (community_time.dart).
+      final st = int.tryParse(res.headers.value('x-server-time') ?? '');
+      if (st != null) AppClock.observe(st, sent, DateTime.now());
       final text = await res.transform(utf8.decoder).join().timeout(timeout);
       return (res.statusCode, text);
     } on TimeoutException {

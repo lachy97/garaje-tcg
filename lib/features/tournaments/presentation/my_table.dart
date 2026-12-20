@@ -10,6 +10,7 @@ import '../../../app/widgets/brand.dart';
 import '../../../app/widgets/common.dart';
 import '../../../core/db/database_provider.dart';
 import 'table_actions.dart';
+import '../../../core/time/community_time.dart';
 
 /// Mi partida de la ronda actual en un torneo en juego.
 class MyTableInfo {
@@ -377,7 +378,7 @@ class _RoundCountdownState extends State<RoundCountdown> {
   @override
   Widget build(BuildContext context) {
     final paused = widget.pausedAt != null;
-    final left = Duration(minutes: widget.minutes) - (widget.pausedAt ?? DateTime.now()).difference(widget.start);
+    final left = Duration(minutes: widget.minutes) - (widget.pausedAt ?? appNow()).difference(widget.start);
     final over = left.isNegative;
     final s = left.inSeconds.abs();
     final text = '${over ? '+' : ''}${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';

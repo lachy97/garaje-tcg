@@ -299,3 +299,12 @@ test('versión mínima: la fija el administrador desde la app; la web no se bloq
   assert.equal((await call('POST', '/v1/admin/app-version', { minBuild: 0 }, admin.token)).data.minBuild, 0);
   assert.equal((await call('GET', '/v1/me', null, leo.token, '1')).status, 200, 'sin mínimo');
 });
+
+test('cada respuesta lleva la hora del servidor (x-server-time) y la web puede leerla', async () => {
+  const { handle } = await import('../src/index.js');
+  const { makeD1 } = await import('./d1_shim.mjs');
+  const res = await handle(new Request('https://api.test/v1/health', { headers: { origin: 'https://garage-tcg.pages.dev' } }),
+    { DB: makeD1() }, { now: () => 1797000000000 });
+  assert.equal(res.headers.get('x-server-time'), '1797000000000');
+  assert.match(res.headers.get('access-control-expose-headers') ?? '', /x-server-time/);
+});

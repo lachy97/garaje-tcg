@@ -5,6 +5,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import 'app/restartable_app.dart';
+import 'core/time/community_time.dart';
 import 'core/auth/auth_providers.dart';
 import 'core/auth/http_auth_api.dart';
 import 'core/sync/control.dart';
@@ -15,6 +16,8 @@ import 'core/utils/app_paths.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('es');
+  // Última diferencia conocida con la hora del servidor (sin conexión).
+  await AppClock.load();
   // En la versión web (iPhone) no hay carpetas, copias ni bloqueo de pantalla.
   if (!kIsWeb) {
     // Carpeta de documentos: para las imágenes guardadas con ruta relativa.

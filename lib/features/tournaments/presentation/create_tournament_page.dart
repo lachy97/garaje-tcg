@@ -11,6 +11,7 @@ import '../domain/tournament_names.dart';
 import '../domain/tournament_rules.dart';
 import 'start_time.dart';
 import 'tabs/rounds_tab.dart' show TopCutSelector;
+import '../../../core/time/community_time.dart';
 
 class CreateTournamentPage extends ConsumerStatefulWidget {
   const CreateTournamentPage({super.key});
@@ -26,10 +27,10 @@ class _CreateTournamentPageState extends ConsumerState<CreateTournamentPage> {
   // escriba otro a mano.
   final _name = TextEditingController();
   bool _nameEdited = false;
-  // Hoy a las 14:00 (se cambia abajo).
+  // Hoy a las 14:00, hora de la comunidad (se cambia abajo).
   DateTime _date = () {
-    final n = DateTime.now();
-    return DateTime(n.year, n.month, n.day, 14);
+    final n = communityNow();
+    return DateTime.utc(n.year, n.month, n.day, 14);
   }();
 
   @override

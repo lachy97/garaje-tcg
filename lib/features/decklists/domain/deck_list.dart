@@ -141,6 +141,38 @@ List<String> validateDeck(DeckCards d, CardDb db) {
   return out;
 }
 
+/// Copias que permite la banlist de Edison: como mucho 3; prohibida 0,
+/// limitada 1, semilimitada 2. Cuentan Main, Extra y Side juntos.
+int maxCopies(YgoCard c) => c.limit.clamp(0, 3);
+
+/// Por qué no se puede añadir otra copia de [c].
+String copyLimitMessage(YgoCard c) => switch (maxCopies(c)) {
+      0 => '${c.name} está prohibida en Edison.',
+      1 => '${c.name} está limitada: 1 copia como mucho.',
+      2 => '${c.name} está semilimitada: 2 copias como mucho.',
+      _ => 'Como mucho 3 copias de ${c.name}.',
+    };
+
+/// Cartas con más copias de las permitidas.
+List<YgoCard> overLimit(DeckCards d, CardDb db) => [
+      for (final id in {...d.main, ...d.extra, ...d.side})
+        if (db.byId(id) case final c? when d.total(id) > maxCopies(c)) c,
+    ];
+
+/// Quita las copias que pasan del límite (primero del Side, después del
+/// Extra y del Main). Devuelve cuántas quitó.
+int enforceCopyLimits(DeckCards d, CardDb db) {
+  var removed = 0;
+  for (final c in overLimit(d, db)) {
+    for (final s in const [DeckSection.side, DeckSection.extra, DeckSection.main]) {
+      while (d.total(c.id) > maxCopies(c) && d.remove(s, c.id)) {
+        removed++;
+      }
+    }
+  }
+  return removed;
+}
+
 /// Cartas de una sección agrupadas (carta, copias), en el orden de la imagen:
 /// monstruos, mágicas, trampas (Extra: fusión, sincronía…) y por nombre.
 List<(YgoCard, int)> groupedSection(DeckCards d, DeckSection s, CardDb db) {

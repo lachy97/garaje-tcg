@@ -9,6 +9,7 @@ import '../../../../app/theme.dart';
 import '../../../../app/widgets/common.dart';
 import '../../../../core/db/app_database.dart';
 import '../../application/tournament_service.dart';
+import '../../../../core/time/community_time.dart';
 
 /// Reloj de la ronda actual.
 ///
@@ -58,7 +59,7 @@ class _RoundTimerState extends ConsumerState<RoundTimer> {
     final start = widget.round.timerStartedAt;
     if (start == null) return null;
     // En pausa: el tiempo queda congelado en el momento de pausar.
-    return _total - (widget.round.timerPausedAt ?? DateTime.now()).difference(start);
+    return _total - (widget.round.timerPausedAt ?? appNow()).difference(start);
   }
 
   @override

@@ -31,7 +31,7 @@ class _MyEntryCardState extends ConsumerState<MyEntryCard> {
 
   Tournament get t => widget.tournament;
 
-  bool get _started => hasStartTime(t.date) && !DateTime.now().isBefore(t.date);
+  bool get _started => hasStartTime(t.date) && startPassed(t.date);
 
   Future<void> _change(String? current) async {
     final api = ref.read(registrationsApiProvider);

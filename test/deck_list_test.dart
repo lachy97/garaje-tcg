@@ -75,4 +75,26 @@ void main() {
         lessThan(2));
     expect(textOn(onLight), Colors.white);
   });
+
+  test('copias: como mucho 3 y lo que diga la banlist (20/12)', () {
+    final db = CardDb([
+      const YgoCard(id: 1, name: 'Normal', frame: 'effect'),
+      const YgoCard(id: 2, name: 'Limitada', frame: 'spell', limit: 1),
+      const YgoCard(id: 3, name: 'Semi', frame: 'trap', limit: 2),
+      const YgoCard(id: 4, name: 'Prohibida', frame: 'effect', limit: 0),
+    ]);
+    expect([for (final c in db.cards) maxCopies(c)], [3, 1, 2, 0]);
+    expect(copyLimitMessage(db.byId(2)!), contains('limitada'));
+    final d = DeckCards(main: [1, 1, 1, 1, 2, 2, 3, 3, 4], side: [1, 2, 3]);
+    expect(overLimit(d, db).map((c) => c.id).toSet(), {1, 2, 3, 4});
+    final removed = enforceCopyLimits(d, db);
+    expect(removed, 6);
+    expect(d.total(1), 3);
+    expect(d.total(2), 1);
+    expect(d.total(3), 2);
+    expect(d.total(4), 0);
+    // Se quitan primero del Side.
+    expect(d.side, isEmpty);
+    expect(overLimit(d, db), isEmpty);
+  });
 }

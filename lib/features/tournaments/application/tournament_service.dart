@@ -10,6 +10,7 @@ import '../domain/swiss/standings_calculator.dart';
 import '../domain/swiss/swiss_pairing_engine.dart';
 import '../domain/top_cut/top_cut_bracket.dart';
 import '../domain/tournament_rules.dart';
+import '../../../core/time/community_time.dart';
 
 /// Orquesta el flujo del torneo: une la BD con los motores de dominio.
 ///
@@ -186,7 +187,7 @@ class TournamentService {
 
   /// Inicia (o reinicia) el reloj de la ronda actual. El tiempo solo avisa:
   /// los resultados los pone siempre el organizador.
-  Future<void> startRoundTimer(String roundId) => _dao.setRoundTimer(roundId, DateTime.now());
+  Future<void> startRoundTimer(String roundId) => _dao.setRoundTimer(roundId, appNow());
 
   /// Detiene el reloj (vuelve a "sin iniciar").
   Future<void> stopRoundTimer(String roundId) => _dao.setRoundTimer(roundId, null);
@@ -194,14 +195,14 @@ class TournamentService {
   /// Pausa el reloj (el tiempo restante queda congelado).
   Future<void> pauseRoundTimer(Round r) async {
     if (r.timerStartedAt == null || r.timerPausedAt != null) return;
-    await _dao.setRoundTimer(r.id, r.timerStartedAt, pausedAt: DateTime.now());
+    await _dao.setRoundTimer(r.id, r.timerStartedAt, pausedAt: appNow());
   }
 
   /// Reanuda: el inicio se corre lo que duró la pausa.
   Future<void> resumeRoundTimer(Round r) async {
     final start = r.timerStartedAt, paused = r.timerPausedAt;
     if (start == null || paused == null) return;
-    await _dao.setRoundTimer(r.id, start.add(DateTime.now().difference(paused)));
+    await _dao.setRoundTimer(r.id, start.add(appNow().difference(paused)));
   }
 
   void _ensureNotStarted(Tournament t) {

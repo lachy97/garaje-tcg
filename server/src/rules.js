@@ -64,3 +64,42 @@ export function validatePhone(s) {
 export function validateCode(s) {
   return /^[0-9]{6}$/.test(String(s ?? '').trim()) ? null : 'El código tiene 6 dígitos';
 }
+
+// ───────────────────── Hora de la comunidad ─────────────────────
+
+/**
+ * Diferencia con UTC (minutos) de la hora de la comunidad (Cuba) en el
+ * instante [ms]. Horario de verano (UTC-4) del segundo domingo de marzo al
+ * primer domingo de noviembre; el resto, UTC-5. Excepción: en 2026 Cuba no
+ * atrasó los relojes en noviembre y sigue en UTC-4 hasta el 7/11/2027.
+ * Igual que lib/core/time/community_time.dart.
+ */
+export function communityOffsetMinutes(ms) {
+  const y = new Date(ms).getUTCFullYear();
+  const sunday = (year, month, n) => {
+    const first = new Date(Date.UTC(year, month, 1)).getUTCDay();
+    return 1 + ((7 - first) % 7) + 7 * (n - 1);
+  };
+  // Cambios a las 00:00 (marzo, hora normal) y 01:00 (noviembre, hora de
+  // verano) de Cuba: los dos son las 05:00 UTC.
+  const start = Date.UTC(y, 2, sunday(y, 2, 2), 5);
+  const end = Date.UTC(y, 10, sunday(y, 10, 1), 5);
+  if (ms >= start && ms < end) return -240;
+  if (ms >= Date.UTC(2026, 10, 1, 5) && ms < Date.UTC(2027, 2, 14, 5)) return -240;
+  return -300;
+}
+
+/**
+ * Instante (ms) de una fecha y hora "de pared" de la comunidad: la que el
+ * organizador escribió, sin importar la zona horaria de su teléfono
+ * ("2026-12-20T11:00:00.000Z", "2026-12-20T11:00:00.000 -05:00" o
+ * "2026-12-20 11:00"). null si no se entiende.
+ */
+export function communityWallToMs(text) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(text ?? ''));
+  if (!m) return null;
+  const wall = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] ?? 0));
+  let ms = wall + 300 * 60000;
+  ms = wall - communityOffsetMinutes(ms) * 60000;
+  return wall - communityOffsetMinutes(ms) * 60000;
+}

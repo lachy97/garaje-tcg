@@ -15,6 +15,7 @@ import '../db/database_provider.dart';
 import '../play/play.dart';
 import '../registrations/registrations.dart';
 import 'tournament_keeper.dart';
+import '../time/community_time.dart';
 
 /// Botones del aviso de solicitud nueva: "reg:acc|torneo|solicitud".
 const kAcceptRequest = 'reg:acc|';
@@ -277,7 +278,7 @@ Future<void> checkNotifications(Ref ref) async {
         final start = t.timerStartedAt;
         // En pausa: sin avisos de tiempo.
         if (start != null && t.timerPausedAt == null) {
-          final left = Duration(minutes: t.roundMinutes) - DateTime.now().difference(start);
+          final left = Duration(minutes: t.roundMinutes) - appNow().difference(start);
           if (left <= Duration.zero) {
             await notify('time0:$base', 'Se acabó el tiempo', 'Mesa ${t.table ?? '?'}: reporta tu resultado.',
                 route: '/torneos');

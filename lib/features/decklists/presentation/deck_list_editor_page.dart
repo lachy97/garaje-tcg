@@ -221,7 +221,7 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
           count: n,
           featured: _featured == card.id,
           onFeatured: () => setState(() => _featured = card.id),
-          onAdd: () => setState(() => _cards.add(s, card.id)),
+          onAdd: () => _add(s, card),
           onRemove: () => setState(() {
             _cards.remove(s, card.id);
             if (_featured == card.id && _cards.total(card.id) == 0) _featured = null;
@@ -351,6 +351,8 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
           confirm: 'Reemplazar');
       if (!ok || !mounted) return;
     }
+    // Copias de más (banlist de Edison): se quitan.
+    final cut = enforceCopyLimits(parsed.cards, db);
     setState(() {
       _cards = parsed.cards;
       if (_featured != null && _cards.total(_featured!) == 0) _featured = null;
@@ -358,11 +360,12 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
     final total = parsed.cards.main.length + parsed.cards.extra.length + parsed.cards.side.length;
     showMessage(
       context,
-      parsed.unknown.isEmpty
-          ? '$total cartas importadas.'
-          : '$total cartas importadas. ${parsed.unknown.length} no son de Edison o no se '
-              'reconocen y se quitaron.',
-      error: parsed.unknown.isNotEmpty,
+      [
+        '$total cartas importadas.',
+        if (parsed.unknown.isNotEmpty) '${parsed.unknown.length} no son de Edison o no se reconocen y se quitaron.',
+        if (cut > 0) 'Se quitaron $cut copia(s) que pasaban el límite de Edison (3, o menos si es limitada).',
+      ].join(' '),
+      error: parsed.unknown.isNotEmpty || cut > 0,
     );
   }
 
@@ -376,16 +379,31 @@ class _DeckListEditorPageState extends ConsumerState<DeckListEditorPage> {
         child: _CardSearch(
           db: db,
           countOf: (id) => _cards.total(id),
-          onPick: (card, section) => setState(() {
-            final s = card.isExtra && section == DeckSection.main ? DeckSection.extra : section;
-            _cards.add(s, card.id);
-          }),
+          onPick: (card, section) =>
+              _add(card.isExtra && section == DeckSection.main ? DeckSection.extra : section, card),
         ),
       ),
     );
   }
 
+  /// Añade una copia si la banlist de Edison lo permite (como mucho 3;
+  /// limitadas 1, semilimitadas 2, prohibidas ninguna).
+  void _add(DeckSection s, YgoCard card) {
+    if (_cards.total(card.id) >= maxCopies(card)) {
+      showMessage(context, copyLimitMessage(card), error: true);
+      return;
+    }
+    setState(() => _cards.add(s, card.id));
+  }
+
   Future<void> _save() async {
+    // Más copias de las permitidas (listas de antes): no se guarda.
+    final db = ref.read(cardDbProvider).value;
+    final over = db == null ? const <YgoCard>[] : overLimit(_cards, db);
+    if (over.isNotEmpty) {
+      showMessage(context, 'Corrige las copias antes de guardar: ${over.map(copyLimitMessage).join(' ')}', error: true);
+      return;
+    }
     setState(() => _saving = true);
     final t = widget.target;
     int? inDeck(int? id) => id != null && _cards.total(id) > 0 ? id : null;
