@@ -627,83 +627,63 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
       child: Container(
         color: active ? _pal.neon.withValues(alpha: 0.05) : null,
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
-        child: _keypad ? _keypadView() : _mainView(lp, color),
+        // El teclado gira entero con el lado.
+        child: _keypad ? _r(_keypadView()) : _mainView(lp, color),
       ),
     );
   }
 
+  /// Lado de un jugador: en las cuatro esquinas, tema, deshacer, girar y
+  /// registro (fijos: no se mueven al girar); en medio, el bloque que gira
+  /// entero con el botón girar (LP, barra, − ÷ + y dado y moneda); en el
+  /// borde, el reloj.
   Widget _mainView(int lp, Color color) => Column(
     children: [
-      // Esquinas junto al centro: tema y deshacer (o ir adelante tras
-      // deshacer).
-      Row(
-        children: [
-          _BevelIcon(icon: Icons.palette_outlined, tooltip: 'Tema', onTap: widget.onMenu, turns: widget.turns),
-          const Spacer(),
-          if (m.canRedo) ...[
-            _BevelIcon(icon: Icons.redo, tooltip: 'Ir adelante', onTap: () => widget.onAct((m) => m.redo()), turns: widget.turns),
-            const SizedBox(width: 6),
-          ],
-          _BevelIcon(
-            icon: Icons.undo,
-            tooltip: 'Deshacer',
-            onTap: m.canUndo ? () => widget.onAct((m) => m.undo()) : null,
-            turns: widget.turns,
-          ),
-        ],
-      ),
-      // LP (tocarlos abre el teclado para restar) y la barra por segmentos.
       Expanded(
-        // De lado, los LP van girados: más sitio para que se lean grandes.
-        flex: widget.turns.isOdd ? 8 : 5,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => _open(1),
-          child: Column(
-            children: [
-              Expanded(child: _lp(lp, color)),
-              const SizedBox(height: 4),
-              SizedBox(height: 12, child: _SegmentBar(lp: _shown.round(), empty: _pal.surfaceHighest)),
-            ],
-          ),
-        ),
-      ),
-      const SizedBox(height: 10),
-      // − ÷ +
-      Expanded(
-        flex: 4,
-        child: Row(
+        child: Stack(
           children: [
-            Expanded(child: _BevelButton(onTap: () => _open(1), child: _sym('−'))),
-            const SizedBox(width: 12),
-            Expanded(child: _BevelButton(onTap: () => widget.onAct((m) => m.halve(p)), tooltip: 'La mitad', child: _sym('÷'))),
-            const SizedBox(width: 12),
-            Expanded(child: _BevelButton(onTap: () => _open(-1), child: _sym('+'))),
-          ],
-        ),
-      ),
-      const SizedBox(height: 10),
-      // Dado y moneda, y en las esquinas del borde: girar y el reloj.
-      Expanded(
-        flex: 3,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            _BevelIcon(icon: Icons.screen_rotation_alt_outlined, tooltip: 'Girar este lado 90°', onTap: widget.onRotate, turns: widget.turns),
-            const SizedBox(width: 8),
-            Expanded(
+            Positioned.fill(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: _r(_block(lp, color)),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              top: 0,
+              child: _BevelIcon(icon: Icons.palette_outlined, tooltip: 'Tema', onTap: widget.onMenu),
+            ),
+            Positioned(
+              right: 0,
+              top: 0,
               child: Row(
                 children: [
-                  const Spacer(),
-                  Expanded(flex: 3, child: _BevelButton(onTap: widget.onDice, tooltip: 'Dado', child: _icon(Icons.casino_outlined))),
-                  const SizedBox(width: 12),
-                  Expanded(flex: 3, child: _BevelButton(onTap: widget.onCoin, tooltip: 'Moneda', child: _icon(Icons.monetization_on_outlined))),
-                  const Spacer(),
+                  if (m.canRedo) ...[
+                    _BevelIcon(icon: Icons.redo, tooltip: 'Ir adelante', onTap: () => widget.onAct((m) => m.redo())),
+                    const SizedBox(width: 6),
+                  ],
+                  _BevelIcon(
+                    icon: Icons.undo,
+                    tooltip: 'Deshacer',
+                    onTap: m.canUndo ? () => widget.onAct((m) => m.undo()) : null,
+                  ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            _BevelIcon(icon: Icons.receipt_long_outlined, tooltip: 'Registro', onTap: widget.onLog, turns: widget.turns),
+            Positioned(
+              left: 0,
+              bottom: 0,
+              child: _BevelIcon(
+                icon: Icons.screen_rotation_alt_outlined,
+                tooltip: 'Girar este lado 90°',
+                onTap: widget.onRotate,
+              ),
+            ),
+            Positioned(
+              right: 0,
+              bottom: 0,
+              child: _BevelIcon(icon: Icons.receipt_long_outlined, tooltip: 'Registro', onTap: widget.onLog),
+            ),
           ],
         ),
       ),
@@ -717,11 +697,66 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
     ],
   );
 
-  Widget _sym(String t) => FittedBox(
-    child: _r(Text(t, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: _pal.textSecondary, height: 1))),
+  /// El bloque que gira: desde el centro de la mesa, los LP (tocarlos abre
+  /// el teclado para restar) con la barra, − ÷ + y dado y moneda.
+  Widget _block(int lp, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: Column(
+      children: [
+        Expanded(
+          flex: 5,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _open(1),
+            child: Column(
+              children: [
+                // Sin tapar los iconos de las esquinas.
+                Expanded(
+                  child: Padding(padding: const EdgeInsets.symmetric(horizontal: 40), child: _lp(lp, color)),
+                ),
+                const SizedBox(height: 4),
+                SizedBox(height: 12, child: _SegmentBar(lp: _shown.round(), empty: _pal.surfaceHighest)),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // − ÷ +
+        Expanded(
+          flex: 4,
+          child: Row(
+            children: [
+              Expanded(child: _BevelButton(onTap: () => _open(1), child: _sym('−'))),
+              const SizedBox(width: 12),
+              Expanded(child: _BevelButton(onTap: () => widget.onAct((m) => m.halve(p)), tooltip: 'La mitad', child: _sym('÷'))),
+              const SizedBox(width: 12),
+              Expanded(child: _BevelButton(onTap: () => _open(-1), child: _sym('+'))),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        // Dado y moneda (centrados: las esquinas son de los iconos fijos).
+        Expanded(
+          flex: 3,
+          child: Row(
+            children: [
+              const Spacer(flex: 2),
+              Expanded(flex: 3, child: _BevelButton(onTap: widget.onDice, tooltip: 'Dado', child: _icon(Icons.casino_outlined))),
+              const SizedBox(width: 12),
+              Expanded(flex: 3, child: _BevelButton(onTap: widget.onCoin, tooltip: 'Moneda', child: _icon(Icons.monetization_on_outlined))),
+              const Spacer(flex: 2),
+            ],
+          ),
+        ),
+      ],
+    ),
   );
 
-  Widget _icon(IconData i) => FittedBox(child: _r(Icon(i, size: 40, color: _pal.textSecondary)));
+  Widget _sym(String t) => FittedBox(
+    child: Text(t, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: _pal.textSecondary, height: 1)),
+  );
+
+  Widget _icon(IconData i) => FittedBox(child: Icon(i, size: 40, color: _pal.textSecondary));
 
   /// Abre el teclado para restar (1) o sumar (−1).
   void _open(int mode) => setState(() {
@@ -743,7 +778,7 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
     final scale = running ? 1 + 0.10 * sin(pi * _anim.value) : 1.0;
     final shake = running && down ? sin(_anim.value * pi * 8) * 14 * fade : 0.0;
     return Center(
-      child: _r(
+      child: KeyedSubtree(child:
         FittedBox(
           child: Transform.translate(
             offset: Offset(shake, 0),
@@ -795,7 +830,7 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
     Widget key(Widget child, VoidCallback onTap, {VoidCallback? onLong, bool filled = false}) => Expanded(
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: _BevelButton(onTap: onTap, onLong: onLong, filled: filled, small: true, child: FittedBox(child: _r(child))),
+        child: _BevelButton(onTap: onTap, onLong: onLong, filled: filled, small: true, child: FittedBox(child: child)),
       ),
     );
     Widget digit(String d) => key(
@@ -807,14 +842,12 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
         // Lo escrito con su signo (el "00" que se añade, en gris). Tocar el
         // signo cambia entre restar y sumar.
         SizedBox(
-          // De lado, lo escrito va girado: más alto para que se lea.
-          height: widget.turns.isOdd ? 110 : 52,
+          height: 52,
           child: Row(
             children: [
               _BevelIcon(
                 icon: Icons.close,
                 tooltip: 'Cerrar',
-                turns: widget.turns,
                 onTap: () => setState(() {
                   _keypad = false;
                   _typed = '';
@@ -825,7 +858,7 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
                 child: GestureDetector(
                   onTap: () => setState(() => _mode = -_mode),
                   child: FittedBox(
-                    child: _r(Text.rich(
+                    child: Text.rich(
                       TextSpan(
                         children: [
                           TextSpan(text: minus ? '−' : '+', style: TextStyle(color: signColor)),
@@ -834,7 +867,7 @@ class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
                         ],
                       ),
                       style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic),
-                    )),
+                    ),
                   ),
                 ),
               ),
@@ -918,10 +951,7 @@ class _BevelButton extends StatelessWidget {
 
 /// Botón pequeño de esquina (opciones, deshacer, girar, registro).
 class _BevelIcon extends StatelessWidget {
-  const _BevelIcon({required this.icon, required this.tooltip, required this.onTap, this.turns = 0});
-
-  /// Cuartos de vuelta del icono (lado girado).
-  final int turns;
+  const _BevelIcon({required this.icon, required this.tooltip, required this.onTap});
 
   final IconData icon;
   final String tooltip;
@@ -942,10 +972,7 @@ class _BevelIcon extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: RotatedBox(
-            quarterTurns: turns,
-            child: Icon(icon, size: 20, color: onTap == null ? _pal.textDisabled : _pal.textSecondary),
-          ),
+          child: Icon(icon, size: 20, color: onTap == null ? _pal.textDisabled : _pal.textSecondary),
         ),
       ),
     ),

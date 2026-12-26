@@ -916,7 +916,7 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - Se mantiene todo lo anterior: temas, relojes, tiempo de ronda, voz, grillos, registro, girar por lado, deshacer/rehacer.
 - Ajustes (26/12, misma versión):
   - **Animación de LP**: cuentan hasta el valor nuevo, se tiñen de rojo (baja) o verde (sube), laten y, al bajar, tiemblan; la barra baja con ellos. Vive en el estado del lado, así también se ve al aplicar desde el teclado.
-  - **Girar un lado** ya no recoloca los botones: se quedan en su sitio y solo giran los LP, los números, los símbolos y los iconos (de lado, los LP tienen más alto). El reloj solo se da la vuelta a 180° (de lado no cabe girado). Los diálogos siguen orientados hacia ese jugador.
+  - **Girar un lado**: los cuatro iconos de las esquinas (tema, deshacer/ir adelante, girar, registro) se quedan fijos; gira entero el bloque del medio (LP, barra, − ÷ + y dado y moneda) y, con el teclado abierto, el teclado. El reloj solo se da la vuelta a 180° (de lado no cabe girado). Los diálogos siguen orientados hacia ese jugador.
   - **Paleta**: solo el tema (reiniciar, registro y salir tienen su botón a la vista).
   - **Teclado**: sin las cantidades rápidas 100/500/800/1000.
 
