@@ -914,6 +914,11 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
 - − y + (o tocar los LP: restar) abren el teclado de ese lado: valor con signo (tocarlo cambia restar/sumar; el "00" automático en gris), cantidades rápidas 100/500/800/1000, 1–9, "←" (borra; vacío cierra; mantener borra todo), 0 e "=" (aplica; vacío cierra).
 - Botón **Reiniciar** en la fila central, junto a los grillos (con confirmación). La fila central se reduce si no cabe.
 - Se mantiene todo lo anterior: temas, relojes, tiempo de ronda, voz, grillos, registro, girar por lado, deshacer/rehacer.
+- Ajustes (26/12, misma versión):
+  - **Animación de LP**: cuentan hasta el valor nuevo, se tiñen de rojo (baja) o verde (sube), laten y, al bajar, tiemblan; la barra baja con ellos. Vive en el estado del lado, así también se ve al aplicar desde el teclado.
+  - **Girar un lado** ya no recoloca los botones: se quedan en su sitio y solo giran los LP, los números, los símbolos y los iconos (de lado, los LP tienen más alto). El reloj solo se da la vuelta a 180° (de lado no cabe girado). Los diálogos siguen orientados hacia ese jugador.
+  - **Paleta**: solo el tema (reiniciar, registro y salir tienen su botón a la vista).
+  - **Teclado**: sin las cantidades rápidas 100/500/800/1000.
 
 ### Partidas oficiales fuera de torneo (26/12) — misma versión 0.5.2 / servidor 1.28.0
 

@@ -282,10 +282,11 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     }
   }
 
-  // ───────────── Opciones ─────────────
+  // ───────────── Tema ─────────────
 
+  /// Solo el tema: reiniciar, registro y salir tienen su botón a la vista.
   Future<void> _menu(int p) async {
-    final v = await _dialog<String>(
+    await _dialog<void>(
       p,
       (ctx) => Consumer(
         builder: (ctx, ref, _) {
@@ -318,27 +319,6 @@ class _DuelPageState extends ConsumerState<DuelPage> {
                         for (final t in DuelTheme.values) _ThemeSwatch(theme: t, selected: t == theme),
                       ],
                     ),
-                    const Divider(height: 24),
-                    ListTile(
-                      leading: Icon(Icons.restart_alt, color: pal.loss),
-                      title: Text(
-                        'Reiniciar',
-                        style: TextStyle(color: pal.loss, fontWeight: FontWeight.w800),
-                      ),
-                      subtitle: const Text('Todo al inicio: LP a 8000 y relojes a 0'),
-                      onTap: () => Navigator.pop(ctx, 'reset'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.receipt_long_outlined),
-                      title: const Text('Registro de la partida'),
-                      onTap: () => Navigator.pop(ctx, 'log'),
-                    ),
-                    ListTile(
-                      leading: const Icon(Icons.logout),
-                      title: const Text('Salir'),
-                      subtitle: const Text('No se guarda nada de la partida'),
-                      onTap: () => Navigator.pop(ctx, 'exit'),
-                    ),
                   ],
                 ),
               ),
@@ -347,15 +327,6 @@ class _DuelPageState extends ConsumerState<DuelPage> {
         },
       ),
     );
-    if (!mounted || v == null) return;
-    switch (v) {
-      case 'reset':
-        await _reset(p);
-      case 'log':
-        await _log(p);
-      case 'exit':
-        Navigator.of(context).maybePop();
-    }
   }
 
   /// Registro de la partida (orientado hacia el lado [p]).
@@ -394,6 +365,9 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     onLog: () => _log(p),
     // El giro de cada lado se recuerda en el teléfono (como el tema).
     onRotate: () => ref.read(duelTurnsProvider.notifier).rotate(p),
+    // Al girar, los botones se quedan en su sitio: solo giran los LP, los
+    // números y los iconos (para leerlos desde ese lado).
+    turns: ref.read(duelTurnsProvider)[p] % 4,
   );
 
   @override
@@ -418,11 +392,11 @@ class _DuelPageState extends ConsumerState<DuelPage> {
               Column(
                 children: [
                   Expanded(
-                    child: RotatedBox(quarterTurns: _quarterTurns(1) % 4, child: _half(m, 1, now)),
+                    child: RotatedBox(quarterTurns: 2, child: _half(m, 1, now)),
                   ),
                   Divider(height: 2, thickness: 2, color: _pal.neon.withValues(alpha: 0.6)),
                   Expanded(
-                    child: RotatedBox(quarterTurns: _quarterTurns(0) % 4, child: _half(m, 0, now)),
+                    child: _half(m, 0, now),
                   ),
                 ],
               ),
@@ -528,7 +502,11 @@ class _Half extends StatefulWidget {
     required this.onMenu,
     required this.onRotate,
     required this.onLog,
+    this.turns = 0,
   });
+
+  /// Cuartos de vuelta del contenido (botón girar).
+  final int turns;
 
   final DuelMatch match;
   final int player;
@@ -548,11 +526,26 @@ class _Half extends StatefulWidget {
   State<_Half> createState() => _HalfState();
 }
 
-class _HalfState extends State<_Half> {
-  /// La animación de los LP es la misma aunque cambie de sitio (teclado
-  /// abierto o cerrado): así también se ve subir o bajar al restar o sumar
-  /// desde el teclado, que se cierra a la vez.
-  final _lpKey = GlobalKey();
+class _HalfState extends State<_Half> with SingleTickerProviderStateMixin {
+  /// Animación de los LP al subir o bajar: cuentan hasta el valor nuevo, se
+  /// tiñen de rojo (baja) o de verde (sube), laten y, al bajar, tiemblan.
+  /// Vive en el estado del lado: también se ve al aplicar desde el teclado,
+  /// que se cierra a la vez.
+  late final AnimationController _anim =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..addListener(_tick);
+  late double _from = m.lp[p].toDouble();
+  late double _to = _from;
+
+  double get _t => Curves.easeOutCubic.transform(_anim.value);
+
+  /// LP que se ven ahora (durante la animación, entre el valor anterior y
+  /// el nuevo).
+  double get _shown => _from + (_to - _from) * _t;
+
+  void _tick() => setState(() {});
+
+  /// Gira el contenido con el lado (los botones no se mueven).
+  Widget _r(Widget w) => widget.turns == 0 ? w : RotatedBox(quarterTurns: widget.turns, child: w);
 
   bool _keypad = false;
   String _typed = '';
@@ -576,6 +569,9 @@ class _HalfState extends State<_Half> {
     final before = old.match.lp[p];
     final after = m.lp[p];
     if (before != after) {
+      _from = _shown;
+      _to = after.toDouble();
+      _anim.forward(from: 0);
       // Se suma a lo que ya se estaba viendo (varios cambios seguidos).
       _delta = (_delta ?? 0) + (after - before);
       _deltaTimer?.cancel();
@@ -587,6 +583,7 @@ class _HalfState extends State<_Half> {
 
   @override
   void dispose() {
+    _anim.dispose();
     _deltaTimer?.cancel();
     super.dispose();
   }
@@ -637,26 +634,28 @@ class _HalfState extends State<_Half> {
 
   Widget _mainView(int lp, Color color) => Column(
     children: [
-      // Esquinas junto al centro: opciones (temas, reiniciar, registro,
-      // salir) y deshacer (o ir adelante tras deshacer).
+      // Esquinas junto al centro: tema y deshacer (o ir adelante tras
+      // deshacer).
       Row(
         children: [
-          _BevelIcon(icon: Icons.palette_outlined, tooltip: 'Opciones y temas', onTap: widget.onMenu),
+          _BevelIcon(icon: Icons.palette_outlined, tooltip: 'Tema', onTap: widget.onMenu, turns: widget.turns),
           const Spacer(),
           if (m.canRedo) ...[
-            _BevelIcon(icon: Icons.redo, tooltip: 'Ir adelante', onTap: () => widget.onAct((m) => m.redo())),
+            _BevelIcon(icon: Icons.redo, tooltip: 'Ir adelante', onTap: () => widget.onAct((m) => m.redo()), turns: widget.turns),
             const SizedBox(width: 6),
           ],
           _BevelIcon(
             icon: Icons.undo,
             tooltip: 'Deshacer',
             onTap: m.canUndo ? () => widget.onAct((m) => m.undo()) : null,
+            turns: widget.turns,
           ),
         ],
       ),
       // LP (tocarlos abre el teclado para restar) y la barra por segmentos.
       Expanded(
-        flex: 5,
+        // De lado, los LP van girados: más sitio para que se lean grandes.
+        flex: widget.turns.isOdd ? 8 : 5,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTap: () => _open(1),
@@ -664,7 +663,7 @@ class _HalfState extends State<_Half> {
             children: [
               Expanded(child: _lp(lp, color)),
               const SizedBox(height: 4),
-              SizedBox(height: 12, child: _SegmentBar(lp: lp, empty: _pal.surfaceHighest)),
+              SizedBox(height: 12, child: _SegmentBar(lp: _shown.round(), empty: _pal.surfaceHighest)),
             ],
           ),
         ),
@@ -690,7 +689,7 @@ class _HalfState extends State<_Half> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            _BevelIcon(icon: Icons.screen_rotation_alt_outlined, tooltip: 'Girar este lado 90°', onTap: widget.onRotate),
+            _BevelIcon(icon: Icons.screen_rotation_alt_outlined, tooltip: 'Girar este lado 90°', onTap: widget.onRotate, turns: widget.turns),
             const SizedBox(width: 8),
             Expanded(
               child: Row(
@@ -704,21 +703,25 @@ class _HalfState extends State<_Half> {
               ),
             ),
             const SizedBox(width: 8),
-            _BevelIcon(icon: Icons.receipt_long_outlined, tooltip: 'Registro', onTap: widget.onLog),
+            _BevelIcon(icon: Icons.receipt_long_outlined, tooltip: 'Registro', onTap: widget.onLog, turns: widget.turns),
           ],
         ),
       ),
       const SizedBox(height: 8),
       // Reloj del turno y total (tocar: pasa el turno; mantener: pausa).
-      _Clocks(match: m, player: p, now: widget.now, onAct: widget.onAct),
+      // (De lado no cabe girado: solo se da la vuelta a 180°.)
+      RotatedBox(
+        quarterTurns: widget.turns == 2 ? 2 : 0,
+        child: _Clocks(match: m, player: p, now: widget.now, onAct: widget.onAct),
+      ),
     ],
   );
 
   Widget _sym(String t) => FittedBox(
-    child: Text(t, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: _pal.textSecondary, height: 1)),
+    child: _r(Text(t, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: _pal.textSecondary, height: 1))),
   );
 
-  Widget _icon(IconData i) => FittedBox(child: Icon(i, size: 40, color: _pal.textSecondary));
+  Widget _icon(IconData i) => FittedBox(child: _r(Icon(i, size: 40, color: _pal.textSecondary)));
 
   /// Abre el teclado para restar (1) o sumar (−1).
   void _open(int mode) => setState(() {
@@ -728,50 +731,62 @@ class _HalfState extends State<_Half> {
     _zeros = true;
   });
 
-  /// Los LP con el último cambio al lado.
-  Widget _lp(int lp, Color color) => Center(
-    child: FittedBox(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          TweenAnimationBuilder<double>(
-            key: _lpKey,
-            tween: Tween(end: lp.toDouble()),
-            duration: const Duration(milliseconds: 450),
-            curve: Curves.easeOut,
-            builder: (_, v, _) => Text(
-              '${v.round()}',
-              style: TextStyle(
-                fontSize: 200,
-                fontWeight: FontWeight.w900,
-                fontStyle: FontStyle.italic,
-                height: 1,
-                color: color,
-                shadows: _glow(color, 22),
-                fontFeatures: const [FontFeature.tabularFigures()],
+  /// Los LP con el último cambio al lado. Al cambiar: cuentan hasta el
+  /// valor nuevo, se tiñen (rojo al bajar, verde al subir), laten y, al
+  /// bajar, tiemblan.
+  Widget _lp(int lp, Color color) {
+    final running = _anim.isAnimating;
+    final t = _t;
+    final down = _to < _from;
+    final fade = running ? 1 - t : 0.0;
+    final c = Color.lerp(color, down ? _pal.loss : _pal.win, fade) ?? color;
+    final scale = running ? 1 + 0.10 * sin(pi * _anim.value) : 1.0;
+    final shake = running && down ? sin(_anim.value * pi * 8) * 14 * fade : 0.0;
+    return Center(
+      child: _r(
+        FittedBox(
+          child: Transform.translate(
+            offset: Offset(shake, 0),
+            child: Transform.scale(
+              scale: scale,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Text(
+                    '${_shown.round()}',
+                    style: TextStyle(
+                      fontSize: 200,
+                      fontWeight: FontWeight.w900,
+                      fontStyle: FontStyle.italic,
+                      height: 1,
+                      color: c,
+                      shadows: _glow(c, 22 + 30 * fade),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (_delta != null && _delta != 0)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: Text(
+                        '${_delta! > 0 ? '+' : '−'}${_delta!.abs()}',
+                        style: TextStyle(
+                          fontSize: 60,
+                          fontWeight: FontWeight.w900,
+                          fontStyle: FontStyle.italic,
+                          color: _delta! > 0 ? _pal.win : _pal.loss,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),
-          if (_delta != null && _delta != 0)
-            Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: Text(
-                '${_delta! > 0 ? '+' : '−'}${_delta!.abs()}',
-                style: TextStyle(
-                  fontSize: 60,
-                  fontWeight: FontWeight.w900,
-                  fontStyle: FontStyle.italic,
-                  color: _delta! > 0 ? _pal.neon : _pal.loss,
-                ),
-              ),
-            ),
-        ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
-  /// Teclado (tras tocar − o +): lo escrito con su signo, cantidades
-  /// rápidas, 1–9 y ← 0 =. "=" aplica (vacío, cierra); "←" borra (vacío,
+  /// Teclado (tras tocar − o +): lo escrito con su signo, 1–9 y ← 0 =. "=" aplica (vacío, cierra); "←" borra (vacío,
   /// cierra; mantener: borra todo).
   Widget _keypadView() {
     final (typed, suffix) = typedPreview(_typed, zeros: _zeros);
@@ -780,44 +795,26 @@ class _HalfState extends State<_Half> {
     Widget key(Widget child, VoidCallback onTap, {VoidCallback? onLong, bool filled = false}) => Expanded(
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: _BevelButton(onTap: onTap, onLong: onLong, filled: filled, small: true, child: FittedBox(child: child)),
+        child: _BevelButton(onTap: onTap, onLong: onLong, filled: filled, small: true, child: FittedBox(child: _r(child))),
       ),
     );
     Widget digit(String d) => key(
       Text(d, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: _pal.textPrimary)),
       () => _type(d),
     );
-    Widget quick(int n) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 3),
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size(0, 34),
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            foregroundColor: signColor,
-            side: BorderSide(color: _pal.outline),
-            shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
-          ),
-          // Escribe esa cantidad (después "=" la aplica).
-          onPressed: () => setState(() {
-            _typed = '$n';
-            _zeros = false;
-          }),
-          child: FittedBox(child: Text('$n', style: const TextStyle(fontWeight: FontWeight.w900))),
-        ),
-      ),
-    );
     return Column(
       children: [
         // Lo escrito con su signo (el "00" que se añade, en gris). Tocar el
         // signo cambia entre restar y sumar.
         SizedBox(
-          height: 52,
+          // De lado, lo escrito va girado: más alto para que se lea.
+          height: widget.turns.isOdd ? 110 : 52,
           child: Row(
             children: [
               _BevelIcon(
                 icon: Icons.close,
                 tooltip: 'Cerrar',
+                turns: widget.turns,
                 onTap: () => setState(() {
                   _keypad = false;
                   _typed = '';
@@ -828,7 +825,7 @@ class _HalfState extends State<_Half> {
                 child: GestureDetector(
                   onTap: () => setState(() => _mode = -_mode),
                   child: FittedBox(
-                    child: Text.rich(
+                    child: _r(Text.rich(
                       TextSpan(
                         children: [
                           TextSpan(text: minus ? '−' : '+', style: TextStyle(color: signColor)),
@@ -837,7 +834,7 @@ class _HalfState extends State<_Half> {
                         ],
                       ),
                       style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic),
-                    ),
+                    )),
                   ),
                 ),
               ),
@@ -845,8 +842,6 @@ class _HalfState extends State<_Half> {
             ],
           ),
         ),
-        const SizedBox(height: 4),
-        Row(children: [quick(100), quick(500), quick(800), quick(1000)]),
         const SizedBox(height: 4),
         Expanded(child: Row(children: [digit('1'), digit('2'), digit('3')])),
         Expanded(child: Row(children: [digit('4'), digit('5'), digit('6')])),
@@ -923,7 +918,10 @@ class _BevelButton extends StatelessWidget {
 
 /// Botón pequeño de esquina (opciones, deshacer, girar, registro).
 class _BevelIcon extends StatelessWidget {
-  const _BevelIcon({required this.icon, required this.tooltip, required this.onTap});
+  const _BevelIcon({required this.icon, required this.tooltip, required this.onTap, this.turns = 0});
+
+  /// Cuartos de vuelta del icono (lado girado).
+  final int turns;
 
   final IconData icon;
   final String tooltip;
@@ -944,7 +942,10 @@ class _BevelIcon extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Icon(icon, size: 20, color: onTap == null ? _pal.textDisabled : _pal.textSecondary),
+          child: RotatedBox(
+            quarterTurns: turns,
+            child: Icon(icon, size: 20, color: onTap == null ? _pal.textDisabled : _pal.textSecondary),
+          ),
         ),
       ),
     ),
