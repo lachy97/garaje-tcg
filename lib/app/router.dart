@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/official/presentation/official_page.dart';
 import '../features/decks/presentation/deck_detail_page.dart';
 import '../features/decks/presentation/deck_manage_page.dart';
 import '../features/decks/presentation/decks_page.dart';
@@ -50,6 +51,19 @@ final routerProvider = Provider<GoRouter>((ref) {
                   path: 'nuevo',
                   parentNavigatorKey: _rootKey,
                   builder: (_, _) => const CreateTournamentPage(),
+                ),
+                // Partidas oficiales fuera de torneo (antes de ':id').
+                GoRoute(
+                  path: 'oficiales',
+                  parentNavigatorKey: _rootKey,
+                  builder: (_, _) => const OfficialPage(),
+                  routes: [
+                    GoRoute(
+                      path: ':sid',
+                      parentNavigatorKey: _rootKey,
+                      builder: (_, state) => OfficialSessionPage(sessionId: state.pathParameters['sid']!),
+                    ),
+                  ],
                 ),
                 GoRoute(
                   path: ':id',

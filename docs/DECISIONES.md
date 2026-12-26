@@ -907,3 +907,20 @@ Primer paso del plan online: la app ya tiene cuentas, roles y permisos, con un *
   - La **hora de inicio** de un torneo es **hora de pared de Cuba**: se guarda con los números que escribió el organizador ("11:00" → `…T11:00:00.000Z`, flotante) y la app y el servidor la convierten con las reglas de Cuba (UTC-4 del segundo domingo de marzo al primer domingo de noviembre, UTC-5 el resto, y la excepción 2026–2027). Funciona igual tenga el teléfono la zona que tenga.
   - **Migración 0017** (`npm.cmd run db:fechas2`): pasa las fechas guardadas al formato flotante, con la hora que se escribió (sin la zona del teléfono).
   - **Orden**: instalar la 0.5.1 en el teléfono del organizador, `npm.cmd run backup`, `npm.cmd run deploy`, `npm.cmd run db:fechas2` y "Exigir mi versión". Las versiones anteriores de la app verían la hora de inicio cambiada.
+
+## Calculadora al estilo "YGO Life Points Counter" (26/12) — app 0.5.2 (24), servidor 1.28.0
+
+- Solo 1vs1. Cada lado (el de arriba girado) en un marco de líneas finas con esquinas cortadas; de centro a borde: opciones/temas y deshacer (ir adelante tras deshacer), LP en grande en cursiva con el último cambio al lado y barra por segmentos inclinados (colores de siempre), botones − ÷ + (÷ = la mitad), dado y moneda, girar y registro en las esquinas, y el reloj del jugador.
+- − y + (o tocar los LP: restar) abren el teclado de ese lado: valor con signo (tocarlo cambia restar/sumar; el "00" automático en gris), cantidades rápidas 100/500/800/1000, 1–9, "←" (borra; vacío cierra; mantener borra todo), 0 e "=" (aplica; vacío cierra).
+- Botón **Reiniciar** en la fila central, junto a los grillos (con confirmación). La fila central se reduce si no cabe.
+- Se mantiene todo lo anterior: temas, relojes, tiempo de ronda, voz, grillos, registro, girar por lado, deshacer/rehacer.
+
+### Partidas oficiales fuera de torneo (26/12) — misma versión 0.5.2 / servidor 1.28.0
+
+- **Qué es**: sesiones (nombre, día, notas) donde el organizador o el administrador empareja a los jugadores que elige. Cada partida guarda jugador y mazo de cada lado, marcador al mejor de 3 (J1-empates-J2; vacío = pendiente) y una nota.
+- **Aparte de los torneos**: tablas propias (`official_sessions`, `official_matches`, esquema v17). No entran en torneos, ranking, tier list ni estadísticas de jugadores y mazos.
+- **Quién**: crear, emparejar y anotar solo organizador y administrador (`canManageOfficial`). Cualquier organizador puede corregir lo de otro (en el servidor son tablas compartidas, como las fichas). Lo ven todos, también visitantes.
+- **Dónde**: tarjeta "Partidas oficiales" en Torneos → pestañas Sesiones, Tabla (V, D, E y % de victorias; orden: victorias, %, menos derrotas, diferencia de juegos) y Cara a cara. En el perfil, pestaña Historial: récord y partidas oficiales, aparte de los torneos.
+- **Sincronización**: suben como las demás tablas y el servidor las envía a todos (`ALWAYS`). Las versiones anteriores ignoraban esas filas; al actualizar a la v17 la app vuelve a bajar todo una vez (borra `pull_seq`).
+- Al fusionar mazos también se pasan los de estas partidas. La fusión de copias .gtcg no las incluye.
+- **Despliegue**: `npm.cmd run deploy` (sin migración). Se puede hacer antes que la app: las versiones viejas las ignoran.

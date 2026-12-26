@@ -325,6 +325,48 @@ class PlayerDecks extends Table with SyncColumns {
   TextColumn get notes => text().nullable()();
 }
 
+// ─────────────────── Partidas oficiales fuera de torneo ───────────────────
+
+/// v17: sesión de partidas oficiales fuera de torneo (retos, exhibiciones):
+/// el organizador o el administrador empareja a los jugadores que elige.
+/// Sus resultados se guardan y los ve toda la comunidad, pero no cuentan en
+/// los torneos, el ranking ni las estadísticas de jugadores y mazos.
+@DataClassName('OfficialSession')
+class OfficialSessions extends Table with SyncColumns {
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  TextColumn get name => text()();
+
+  /// Día en que se juega: 'AAAA-MM-DD' (sin hora ni zona horaria).
+  TextColumn get day => text()();
+  TextColumn get notes => text().nullable()();
+}
+
+/// v17: partida de una sesión oficial. Marcador al mejor de 3 como en los
+/// torneos (juegos ganados J1 - empatados - ganados J2); null = pendiente.
+/// Sin claves foráneas: las filas pueden llegar del servidor en cualquier
+/// orden.
+@DataClassName('OfficialMatch')
+@TableIndex(name: 'idx_omatch_session', columns: {#sessionId})
+class OfficialMatches extends Table with SyncColumns {
+  @override
+  Set<Column<Object>> get primaryKey => {id};
+
+  TextColumn get sessionId => text()();
+
+  /// Orden dentro de la sesión.
+  IntColumn get position => integer().withDefault(const Constant(0))();
+  TextColumn get player1Id => text()();
+  TextColumn get player2Id => text()();
+  TextColumn get deck1Id => text().nullable()();
+  TextColumn get deck2Id => text().nullable()();
+  IntColumn get games1 => integer().nullable()();
+  IntColumn get gamesDraw => integer().nullable()();
+  IntColumn get games2 => integer().nullable()();
+  TextColumn get note => text().nullable()();
+}
+
 // ───────────────────────────── Ranking ─────────────────────────────
 
 /// Puntos de ranking que un jugador obtuvo en un torneo terminado.

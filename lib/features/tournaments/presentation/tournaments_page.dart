@@ -13,6 +13,7 @@ import '../../../core/db/app_database.dart';
 import '../../../core/auth/auth_providers.dart';
 import '../../../core/registrations/registrations.dart';
 import '../../../core/play/play.dart';
+import '../../official/presentation/official_page.dart';
 import 'check_in.dart';
 import 'my_table.dart';
 import 'open_registrations.dart';
@@ -101,6 +102,8 @@ class TournamentsPage extends ConsumerWidget {
               if (perms.playerId != null)
                 SliverToBoxAdapter(child: CheckInSection(playerId: perms.playerId!)),
               if (player) const SliverToBoxAdapter(child: OpenRegistrationsSection()),
+              // Partidas oficiales fuera de torneo (aparte de los torneos).
+              const SliverToBoxAdapter(child: OfficialEntryCard()),
               ...tournaments.when<List<Widget>>(
                 skipLoadingOnReload: true,
                 loading: () => [

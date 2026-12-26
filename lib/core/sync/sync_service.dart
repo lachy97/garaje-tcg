@@ -723,6 +723,8 @@ const _references = {
     ('matches', 'deck2_id'),
     ('tournament_players', 'deck_id'),
     ('deck_snapshots', 'deck_id'),
+    ('official_matches', 'deck1_id'),
+    ('official_matches', 'deck2_id'),
   ],
   'seasons': [
     ('tournaments', 'season_id'),

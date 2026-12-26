@@ -142,6 +142,10 @@ class DecksDao extends DatabaseAccessor<AppDatabase> with _$DecksDaoMixin {
         .write(MatchesCompanion(deck1Id: Value(intoId), updatedAt: Value(now)));
     await (update(db.matches)..where((m) => m.deck2Id.equals(fromId)))
         .write(MatchesCompanion(deck2Id: Value(intoId), updatedAt: Value(now)));
+    await (update(db.officialMatches)..where((m) => m.deck1Id.equals(fromId)))
+        .write(OfficialMatchesCompanion(deck1Id: Value(intoId), updatedAt: Value(now)));
+    await (update(db.officialMatches)..where((m) => m.deck2Id.equals(fromId)))
+        .write(OfficialMatchesCompanion(deck2Id: Value(intoId), updatedAt: Value(now)));
     await (update(db.tournamentPlayers)..where((t) => t.deckId.equals(fromId)))
         .write(TournamentPlayersCompanion(deckId: Value(intoId), updatedAt: Value(now)));
     await (update(decks)..where((d) => d.id.equals(fromId)))

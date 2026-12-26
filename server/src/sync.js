@@ -20,7 +20,16 @@ export const SYNC_TABLES = [
   'deck_snapshots',
   'penalties',
   'deck_lists',
+  // Partidas oficiales fuera de torneo (app 0.5.2): aparte de los torneos.
+  'official_sessions',
+  'official_matches',
 ];
+
+/**
+ * Tablas de toda la comunidad que cualquier organizador puede corregir (no
+ * solo quien subió la fila): las fichas de jugador y las partidas oficiales.
+ */
+const SHARED_FOR_ORGANIZERS = new Set(['players', 'official_sessions', 'official_matches']);
 
 export const MAX_PUSH_ROWS = 500;
 const MAX_ROW_BYTES = 64 * 1024;
@@ -234,7 +243,7 @@ export class SyncService {
       const e = existing.get(key);
       // Las fichas de jugador son de toda la comunidad: los organizadores
       // pueden corregir cualquiera (también la suya).
-      const sharedPlayer = r.t === 'players' && me.role === 'organizer';
+      const sharedPlayer = SHARED_FOR_ORGANIZERS.has(r.t) && me.role === 'organizer';
       if (e && e.owner_id !== me.id && !isAdmin && !sharedPlayer) {
         rejected.push({ t: r.t, id: r.id, reason: 'not_owner' });
         continue;
@@ -451,7 +460,8 @@ export class SyncService {
       }
     }
 
-    const ALWAYS = new Set(['decks', 'seasons', 'points_scale_entries', 'ranking_snapshots', 'deck_snapshots']);
+    // Las partidas oficiales fuera de torneo las ve todo el mundo.
+    const ALWAYS = new Set(['decks', 'seasons', 'points_scale_entries', 'ranking_snapshots', 'deck_snapshots', 'official_sessions', 'official_matches']);
     // El nombre (`nickname`) y el apodo (`full_name`) son públicos.
     const PRIVATE_PLAYER = ['photo_path', 'notes', 'konami_id', 'phone'];
     // Datos solo para quien lleva el torneo (se quitan; la app pone el valor

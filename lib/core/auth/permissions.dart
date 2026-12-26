@@ -102,6 +102,10 @@ class Permissions {
   /// cada mazo).
   bool get canSeeDeckStats => true;
 
+  /// Partidas oficiales fuera de torneo: crear sesiones, emparejar y anotar
+  /// resultados (las ve todo el mundo).
+  bool get canManageOfficial => !visitor && (isAdmin || _organizer);
+
   /// Crear torneos y llevar los propios.
   bool get canCreateTournaments => isAdmin || _organizer;
 

@@ -405,3 +405,22 @@ test('Mis listas: solo las ve su jugador (y el administrador), máximo 10 (16/12
   const after = (await call('GET', '/v1/sync/pull?since=0', null, player.token)).data.rows.filter((x) => x.t === 'player_decks');
   assert.equal(after.find((x) => x.id === id).deleted, true);
 });
+
+test('partidas oficiales fuera de torneo: las ve todo el mundo y las corrige cualquier organizador (26/12)', async () => {
+  const { call, admin, org, player } = await setup();
+  const s = { id: 'os1', name: 'Retos', day: '2026-12-28' };
+  const m = { id: 'om1', session_id: 'os1', player1_id: 'p1', player2_id: 'p2', games1: 2, games_draw: 0, games2: 1 };
+  const push = await call('POST', '/v1/sync/push', { rows: [row('official_sessions', 'os1', 10, s), row('official_matches', 'om1', 10, m)] }, admin.token);
+  assert.equal(push.data.accepted, 2);
+  // Jugador y visitante las reciben enteras.
+  const pulled = (await call('GET', '/v1/sync/pull?since=0', null, player.token)).data.rows.filter((x) => x.t.startsWith('official_'));
+  assert.equal(pulled.length, 2);
+  assert.equal(pulled.find((x) => x.t === 'official_matches').data.games1, 2);
+  assert.equal((await call('GET', '/v1/public/pull?since=0', null)).data.rows.filter((x) => x.t.startsWith('official_')).length, 2);
+  assert.equal((await call('GET', '/v1/sync/pull?since=0', null, org.token)).data.rows.filter((x) => x.t.startsWith('official_')).length, 2);
+  // Un organizador corrige una partida que subió el administrador.
+  const fix = await call('POST', '/v1/sync/push', { rows: [row('official_matches', 'om1', 20, { ...m, games1: 0, games2: 2 })] }, org.token);
+  assert.equal(fix.data.accepted, 1);
+  // El jugador no sube nada.
+  assert.equal((await call('POST', '/v1/sync/push', { rows: [row('official_matches', 'om2', 30, m)] }, player.token)).status, 403);
+});

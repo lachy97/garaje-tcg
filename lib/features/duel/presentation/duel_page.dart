@@ -216,6 +216,26 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     );
   }
 
+  /// Reiniciar (con confirmación, orientada hacia el lado [p]).
+  Future<void> _reset(int p) async {
+    final ok = await _dialog<bool>(
+      p,
+      (ctx) => AlertDialog(
+        title: const Text('Reiniciar'),
+        content: Text('Todo vuelve al inicio: LP a $kStartLp y relojes a 0.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: _pal.loss),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Reiniciar'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) _c.restart(widget.setup);
+  }
+
   /// Botón redondo sobre la línea central (salir, voz).
   Widget _centerButton({required String tooltip, required IconData icon, required VoidCallback onPressed}) {
     return Material(
@@ -330,47 +350,37 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     if (!mounted || v == null) return;
     switch (v) {
       case 'reset':
-        final ok = await _dialog<bool>(
-          p,
-          (ctx) => AlertDialog(
-            title: const Text('Reiniciar'),
-            content: Text('Todo vuelve al inicio: LP a $kStartLp y relojes a 0.'),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: _pal.loss),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Reiniciar'),
-              ),
-            ],
-          ),
-        );
-        if (ok == true) _c.restart(widget.setup);
+        await _reset(p);
       case 'log':
-        final m = ref.read(duelProvider);
-        if (m == null) return;
-        await _dialog<void>(
-          p,
-          (ctx) => Dialog(
-            child: SizedBox(
-              width: 420,
-              height: MediaQuery.sizeOf(ctx).height * 0.6,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: _LogSheet(
-                  // Tocar una línea vuelve a ese momento del duelo.
-                  onGoTo: (i) {
-                    _act((m) => m.goTo(i));
-                    Navigator.of(ctx).pop();
-                  },
-                ),
-              ),
-            ),
-          ),
-        );
+        await _log(p);
       case 'exit':
         Navigator.of(context).maybePop();
     }
+  }
+
+  /// Registro de la partida (orientado hacia el lado [p]).
+  Future<void> _log(int p) async {
+    final m = ref.read(duelProvider);
+    if (m == null) return;
+    await _dialog<void>(
+      p,
+      (ctx) => Dialog(
+        child: SizedBox(
+          width: 420,
+          height: MediaQuery.sizeOf(ctx).height * 0.6,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: _LogSheet(
+              // Tocar una línea vuelve a ese momento del duelo.
+              onGoTo: (i) {
+                _act((m) => m.goTo(i));
+                Navigator.of(ctx).pop();
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _half(DuelMatch m, int p, DateTime now) => _Half(
@@ -381,6 +391,7 @@ class _DuelPageState extends ConsumerState<DuelPage> {
     onCoin: () => _coin(p),
     onDice: () => _dice(p),
     onMenu: () => _menu(p),
+    onLog: () => _log(p),
     // El giro de cada lado se recuerda en el teléfono (como el tema).
     onRotate: () => ref.read(duelTurnsProvider.notifier).rotate(p),
   );
@@ -419,7 +430,12 @@ class _DuelPageState extends ConsumerState<DuelPage> {
               // atrás): en el centro, sobre la línea entre los dos lados.
               Align(
                 alignment: Alignment.center,
-                child: Row(
+                // En teléfonos estrechos los botones se achican para caber.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     _centerButton(
@@ -441,9 +457,18 @@ class _DuelPageState extends ConsumerState<DuelPage> {
                       icon: Icons.bug_report_outlined,
                       onPressed: () => _playVoice('sounds/grillo.mp3'),
                     ),
+                    const SizedBox(width: 10),
+                    // Reiniciar (LP a 8000 y relojes a 0), con confirmación.
+                    _centerButton(
+                      tooltip: 'Reiniciar',
+                      icon: Icons.restart_alt,
+                      onPressed: () => _reset(0),
+                    ),
                     // Tiempo de la ronda del torneo (desde Mi mesa).
                     if (_roundClock() case final clock?) ...[const SizedBox(width: 10), clock],
                   ],
+                ),
+                  ),
                 ),
               ),
             ],
@@ -502,6 +527,7 @@ class _Half extends StatefulWidget {
     required this.onDice,
     required this.onMenu,
     required this.onRotate,
+    required this.onLog,
   });
 
   final DuelMatch match;
@@ -514,6 +540,9 @@ class _Half extends StatefulWidget {
 
   /// Girar este lado 90°.
   final VoidCallback onRotate;
+
+  /// Registro de la partida.
+  final VoidCallback onLog;
 
   @override
   State<_Half> createState() => _HalfState();
@@ -531,9 +560,8 @@ class _HalfState extends State<_Half> {
   /// Se añaden los dos ceros a lo escrito (se quitan con el primer borrar).
   bool _zeros = true;
 
-  /// Botones rápidos en modo sumar (por defecto restan). Sigue sumando hasta
-  /// que se vuelva a tocar el botón − / +.
-  bool _add = false;
+  /// Teclado para restar (1) o sumar (−1).
+  int _mode = 1;
 
   /// Último cambio (−1800 / +500), visible unos segundos.
   int? _delta;
@@ -591,71 +619,117 @@ class _HalfState extends State<_Half> {
   Widget build(BuildContext context) {
     final lp = m.lp[p];
     final active = m.active == p;
-    // Los LP con el color del tema (en rojo a 0); la barra, con su escala de
-    // colores, igual en todos los temas.
+    // Los LP con el color del tema (en rojo a 0).
     final color = lp <= 0 ? _pal.loss : _pal.neon;
-    final bar = lifeBarColor(lp);
-    return Container(
-      color: active ? _pal.neon.withValues(alpha: 0.06) : null,
-      padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
-      child: Column(
-        children: [
-          // Relojes (turno y total) y, en la esquina, deshacer, girar y menú.
-          Row(
-            children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: _Clocks(match: m, player: p, now: widget.now, onAct: widget.onAct),
-                ),
-              ),
-              _corner(Icons.undo, 'Deshacer', m.canUndo ? () => widget.onAct((m) => m.undo()) : null),
-              // Ir adelante: solo tras deshacer (o volver a un momento del
-              // registro) y mientras no se haga otra operación.
-              if (m.canRedo) _corner(Icons.redo, 'Ir adelante', () => widget.onAct((m) => m.redo())),
-              _corner(Icons.rotate_90_degrees_cw_outlined, 'Girar este lado 90°', widget.onRotate),
-              _corner(Icons.more_vert, 'Opciones', widget.onMenu),
-            ],
-          ),
-          // LP: grandes, y más pequeños con el teclado abierto (deja sitio).
-          if (_keypad)
-            SizedBox(height: 56, child: _lp(lp, color, small: true))
-          else
-            // Tocar los LP abre el teclado.
-            Expanded(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => setState(() => _keypad = true),
-                child: _lp(lp, color),
-              ),
-            ),
-          // Barra de LP (de 8000 a 0).
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              // Por encima de 8000, llena (y cada vez más azul).
-              value: (lp / kStartLp).clamp(0, 1).toDouble(),
-              minHeight: 8,
-              color: bar,
-              backgroundColor: _pal.surfaceHighest,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (_keypad) Expanded(child: _keypadView()) else _quickButtons(),
-        ],
+    // Diseño como "YGO Life Points Counter": marco con esquinas cortadas,
+    // los LP en grande con la barra por segmentos, − ÷ + debajo y moneda y
+    // dado al fondo; esquinas: opciones (temas), deshacer, girar y registro.
+    // Desde el centro (arriba de este lado) hacia el borde del teléfono.
+    return CustomPaint(
+      painter: _FramePainter(line: _pal.outline, accent: _pal.neon, active: active),
+      child: Container(
+        color: active ? _pal.neon.withValues(alpha: 0.05) : null,
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        child: _keypad ? _keypadView() : _mainView(lp, color),
       ),
     );
   }
 
-  Widget _corner(IconData icon, String tip, VoidCallback? onTap) => IconButton(
-    visualDensity: VisualDensity.compact,
-    tooltip: tip,
-    onPressed: onTap,
-    icon: Icon(icon, color: onTap == null ? _pal.textDisabled : _pal.textSecondary),
+  Widget _mainView(int lp, Color color) => Column(
+    children: [
+      // Esquinas junto al centro: opciones (temas, reiniciar, registro,
+      // salir) y deshacer (o ir adelante tras deshacer).
+      Row(
+        children: [
+          _BevelIcon(icon: Icons.palette_outlined, tooltip: 'Opciones y temas', onTap: widget.onMenu),
+          const Spacer(),
+          if (m.canRedo) ...[
+            _BevelIcon(icon: Icons.redo, tooltip: 'Ir adelante', onTap: () => widget.onAct((m) => m.redo())),
+            const SizedBox(width: 6),
+          ],
+          _BevelIcon(
+            icon: Icons.undo,
+            tooltip: 'Deshacer',
+            onTap: m.canUndo ? () => widget.onAct((m) => m.undo()) : null,
+          ),
+        ],
+      ),
+      // LP (tocarlos abre el teclado para restar) y la barra por segmentos.
+      Expanded(
+        flex: 5,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => _open(1),
+          child: Column(
+            children: [
+              Expanded(child: _lp(lp, color)),
+              const SizedBox(height: 4),
+              SizedBox(height: 12, child: _SegmentBar(lp: lp, empty: _pal.surfaceHighest)),
+            ],
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      // − ÷ +
+      Expanded(
+        flex: 4,
+        child: Row(
+          children: [
+            Expanded(child: _BevelButton(onTap: () => _open(1), child: _sym('−'))),
+            const SizedBox(width: 12),
+            Expanded(child: _BevelButton(onTap: () => widget.onAct((m) => m.halve(p)), tooltip: 'La mitad', child: _sym('÷'))),
+            const SizedBox(width: 12),
+            Expanded(child: _BevelButton(onTap: () => _open(-1), child: _sym('+'))),
+          ],
+        ),
+      ),
+      const SizedBox(height: 10),
+      // Dado y moneda, y en las esquinas del borde: girar y el reloj.
+      Expanded(
+        flex: 3,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            _BevelIcon(icon: Icons.screen_rotation_alt_outlined, tooltip: 'Girar este lado 90°', onTap: widget.onRotate),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Row(
+                children: [
+                  const Spacer(),
+                  Expanded(flex: 3, child: _BevelButton(onTap: widget.onDice, tooltip: 'Dado', child: _icon(Icons.casino_outlined))),
+                  const SizedBox(width: 12),
+                  Expanded(flex: 3, child: _BevelButton(onTap: widget.onCoin, tooltip: 'Moneda', child: _icon(Icons.monetization_on_outlined))),
+                  const Spacer(),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _BevelIcon(icon: Icons.receipt_long_outlined, tooltip: 'Registro', onTap: widget.onLog),
+          ],
+        ),
+      ),
+      const SizedBox(height: 8),
+      // Reloj del turno y total (tocar: pasa el turno; mantener: pausa).
+      _Clocks(match: m, player: p, now: widget.now, onAct: widget.onAct),
+    ],
   );
 
+  Widget _sym(String t) => FittedBox(
+    child: Text(t, style: TextStyle(fontSize: 44, fontWeight: FontWeight.w300, color: _pal.textSecondary, height: 1)),
+  );
+
+  Widget _icon(IconData i) => FittedBox(child: Icon(i, size: 40, color: _pal.textSecondary));
+
+  /// Abre el teclado para restar (1) o sumar (−1).
+  void _open(int mode) => setState(() {
+    _mode = mode;
+    _keypad = true;
+    _typed = '';
+    _zeros = true;
+  });
+
   /// Los LP con el último cambio al lado.
-  Widget _lp(int lp, Color color, {bool small = false}) => Center(
+  Widget _lp(int lp, Color color) => Center(
     child: FittedBox(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -668,24 +742,25 @@ class _HalfState extends State<_Half> {
             builder: (_, v, _) => Text(
               '${v.round()}',
               style: TextStyle(
-                // Grandes: el FittedBox los ajusta al ancho que haya.
-                fontSize: small ? 56 : 200,
+                fontSize: 200,
                 fontWeight: FontWeight.w900,
+                fontStyle: FontStyle.italic,
                 height: 1,
                 color: color,
-                shadows: _glow(color, small ? 10 : 22),
+                shadows: _glow(color, 22),
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
           if (_delta != null && _delta != 0)
             Padding(
-              padding: EdgeInsets.only(left: small ? 8 : 16),
+              padding: const EdgeInsets.only(left: 16),
               child: Text(
                 '${_delta! > 0 ? '+' : '−'}${_delta!.abs()}',
                 style: TextStyle(
-                  fontSize: small ? 24 : 60,
+                  fontSize: 60,
                   fontWeight: FontWeight.w900,
+                  fontStyle: FontStyle.italic,
                   color: _delta! > 0 ? _pal.neon : _pal.loss,
                 ),
               ),
@@ -695,156 +770,113 @@ class _HalfState extends State<_Half> {
     ),
   );
 
-  Widget _quickButtons() {
-    final sign = _add ? 1 : -1;
-    Widget quick(String label, VoidCallback onTap, {VoidCallback? onLong}) => Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2),
-        child: OutlinedButton(
-          style: OutlinedButton.styleFrom(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
-            foregroundColor: _add ? _pal.neon : null,
-            minimumSize: const Size(0, 44),
-          ),
-          onPressed: onTap,
-          onLongPress: onLong,
-          child: FittedBox(
-            child: Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
-          ),
-        ),
-      ),
-    );
-    // Restar (o sumar, con el modo +) una cantidad. Mantener pulsado hace
-    // lo contrario.
-    Widget amount(int n) => quick('${_add ? '+' : '−'}$n', () {
-      widget.onAct((m) => m.damage(p, -sign * n));
-    }, onLong: () => widget.onAct((m) => m.damage(p, sign * n)));
-    Widget square(Widget child, VoidCallback onTap, {Color? color}) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: SizedBox(
-        width: 44,
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(44, 44),
-            padding: EdgeInsets.zero,
-            backgroundColor: color,
-          ),
-          onPressed: onTap,
-          child: child,
-        ),
-      ),
-    );
-    return Row(
-      children: [
-        // − / +: cambia los botones entre restar y sumar.
-        square(
-          Text(_add ? '+' : '−', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
-          () => setState(() => _add = !_add),
-          color: _add ? _pal.neon : _pal.loss,
-        ),
-        amount(100),
-        amount(500),
-        amount(800),
-        amount(1000),
-        quick('½', () => widget.onAct((m) => m.halve(p))),
-        square(const Icon(Icons.dialpad), () => setState(() => _keypad = true)),
-      ],
-    );
-  }
-
-  /// Teclado: 1–9 en 3 columnas, una cuarta fila con moneda, 0 y dado, y
-  /// abajo Restar / Sumar.
+  /// Teclado (tras tocar − o +): lo escrito con su signo, cantidades
+  /// rápidas, 1–9 y ← 0 =. "=" aplica (vacío, cierra); "←" borra (vacío,
+  /// cierra; mantener: borra todo).
   Widget _keypadView() {
     final (typed, suffix) = typedPreview(_typed, zeros: _zeros);
-    Widget key(Widget child, VoidCallback onTap, {Color? color, bool filled = false}) => Expanded(
+    final minus = _mode == 1;
+    final signColor = minus ? _pal.loss : _pal.neon;
+    Widget key(Widget child, VoidCallback onTap, {VoidCallback? onLong, bool filled = false}) => Expanded(
       child: Padding(
-        padding: const EdgeInsets.all(2),
-        child: SizedBox.expand(
-          child: filled
-              ? FilledButton(
-                  style: FilledButton.styleFrom(padding: EdgeInsets.zero, backgroundColor: color),
-                  onPressed: onTap,
-                  child: FittedBox(child: child),
-                )
-              : OutlinedButton(
-                  style: OutlinedButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: color),
-                  onPressed: onTap,
-                  child: FittedBox(child: child),
-                ),
+        padding: const EdgeInsets.all(4),
+        child: _BevelButton(onTap: onTap, onLong: onLong, filled: filled, small: true, child: FittedBox(child: child)),
+      ),
+    );
+    Widget digit(String d) => key(
+      Text(d, style: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, color: _pal.textPrimary)),
+      () => _type(d),
+    );
+    Widget quick(int n) => Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 3),
+        child: OutlinedButton(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            foregroundColor: signColor,
+            side: BorderSide(color: _pal.outline),
+            shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6))),
+          ),
+          // Escribe esa cantidad (después "=" la aplica).
+          onPressed: () => setState(() {
+            _typed = '$n';
+            _zeros = false;
+          }),
+          child: FittedBox(child: Text('$n', style: const TextStyle(fontWeight: FontWeight.w900))),
         ),
       ),
     );
-    Widget digit(String d) =>
-        key(Text(d, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)), () => _type(d));
     return Column(
       children: [
-        // Lo escrito, con el "00" que se añade en gris.
+        // Lo escrito con su signo (el "00" que se añade, en gris). Tocar el
+        // signo cambia entre restar y sumar.
         SizedBox(
-          height: 40,
+          height: 52,
           child: Row(
             children: [
-              IconButton(
-                visualDensity: VisualDensity.compact,
+              _BevelIcon(
+                icon: Icons.close,
                 tooltip: 'Cerrar',
-                onPressed: () => setState(() {
+                onTap: () => setState(() {
                   _keypad = false;
                   _typed = '';
                   _zeros = true;
                 }),
-                icon: const Icon(Icons.close),
               ),
               Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: typed.isEmpty ? '0' : typed),
+                child: GestureDetector(
+                  onTap: () => setState(() => _mode = -_mode),
+                  child: FittedBox(
+                    child: Text.rich(
                       TextSpan(
-                        text: suffix,
-                        style: TextStyle(color: _pal.textDisabled),
+                        children: [
+                          TextSpan(text: minus ? '−' : '+', style: TextStyle(color: signColor)),
+                          TextSpan(text: typed.isEmpty ? '0' : typed, style: TextStyle(color: signColor)),
+                          TextSpan(text: suffix, style: TextStyle(color: _pal.textDisabled)),
+                        ],
                       ),
-                    ],
+                      style: const TextStyle(fontSize: 40, fontWeight: FontWeight.w900, fontStyle: FontStyle.italic),
+                    ),
                   ),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
                 ),
               ),
-              IconButton(
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Borrar',
-                onPressed: _typed.isEmpty ? null : _backspace,
-                onLongPress: () => setState(() {
-                  _typed = '';
-                  _zeros = true;
-                }),
-                icon: const Icon(Icons.backspace_outlined),
-              ),
+              const SizedBox(width: 44),
             ],
           ),
         ),
+        const SizedBox(height: 4),
+        Row(children: [quick(100), quick(500), quick(800), quick(1000)]),
+        const SizedBox(height: 4),
         Expanded(child: Row(children: [digit('1'), digit('2'), digit('3')])),
         Expanded(child: Row(children: [digit('4'), digit('5'), digit('6')])),
         Expanded(child: Row(children: [digit('7'), digit('8'), digit('9')])),
         Expanded(
           child: Row(
             children: [
-              key(const Icon(Icons.monetization_on_outlined), widget.onCoin, color: _pal.textSecondary),
-              digit('0'),
-              key(const Icon(Icons.casino_outlined), widget.onDice, color: _pal.textSecondary),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Row(
-            children: [
               key(
-                const Text('− Restar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                () => _apply(1),
+                Icon(Icons.arrow_back, color: _pal.textPrimary),
+                () => _typed.isEmpty
+                    ? setState(() {
+                        _keypad = false;
+                        _zeros = true;
+                      })
+                    : _backspace(),
+                onLong: () => setState(() {
+                  _typed = '';
+                  _zeros = true;
+                }),
                 filled: true,
-                color: _pal.loss,
               ),
+              digit('0'),
               key(
-                const Text('+ Sumar', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                () => _apply(-1),
+                Text('=', style: TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: _pal.onAccent)),
+                () => _typed.isEmpty
+                    ? setState(() {
+                        _keypad = false;
+                        _zeros = true;
+                      })
+                    : _apply(_mode),
                 filled: true,
               ),
             ],
@@ -853,6 +885,162 @@ class _HalfState extends State<_Half> {
       ],
     );
   }
+}
+
+/// Botón con dos esquinas cortadas (como "YGO Life Points Counter").
+class _BevelButton extends StatelessWidget {
+  const _BevelButton({required this.child, required this.onTap, this.onLong, this.tooltip, this.filled = false, this.small = false});
+
+  final Widget child;
+  final VoidCallback? onTap;
+  final VoidCallback? onLong;
+  final String? tooltip;
+
+  /// Relleno con el acento (el "=" y el borrar del teclado).
+  final bool filled;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    final cut = Radius.circular(small ? 8 : 16);
+    final shape = BeveledRectangleBorder(
+      borderRadius: BorderRadius.only(topRight: cut, bottomLeft: cut),
+      side: BorderSide(color: filled ? Colors.transparent : _pal.outline, width: 1.4),
+    );
+    final b = Material(
+      color: filled ? _pal.neon.withValues(alpha: 0.85) : _pal.surfaceHigh,
+      shape: shape,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLong,
+        child: Padding(padding: EdgeInsets.all(small ? 6 : 10), child: Center(child: child)),
+      ),
+    );
+    return tooltip == null ? b : Tooltip(message: tooltip!, child: b);
+  }
+}
+
+/// Botón pequeño de esquina (opciones, deshacer, girar, registro).
+class _BevelIcon extends StatelessWidget {
+  const _BevelIcon({required this.icon, required this.tooltip, required this.onTap});
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+    message: tooltip,
+    child: SizedBox(
+      width: 40,
+      height: 40,
+      child: Material(
+        color: _pal.surfaceHigh,
+        shape: BeveledRectangleBorder(
+          borderRadius: const BorderRadius.only(topLeft: Radius.circular(10), bottomRight: Radius.circular(10)),
+          side: BorderSide(color: _pal.outline, width: 1.2),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Icon(icon, size: 20, color: onTap == null ? _pal.textDisabled : _pal.textSecondary),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Barra de LP por segmentos inclinados: llena según los LP (de 8000 a 0),
+/// con la escala de colores de siempre.
+class _SegmentBar extends StatelessWidget {
+  const _SegmentBar({required this.lp, required this.empty});
+
+  final int lp;
+  final Color empty;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: FractionallySizedBox(
+      widthFactor: 0.7,
+      child: CustomPaint(
+        size: Size.infinite,
+        painter: _SegmentsPainter(fill: (lp / kStartLp).clamp(0, 1).toDouble(), color: lifeBarColor(lp), empty: empty),
+      ),
+    ),
+  );
+}
+
+class _SegmentsPainter extends CustomPainter {
+  _SegmentsPainter({required this.fill, required this.color, required this.empty});
+
+  final double fill;
+  final Color color;
+  final Color empty;
+  static const n = 20;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final gap = size.width * 0.012;
+    final w = (size.width - gap * (n - 1)) / n;
+    final on = (fill * n).ceil();
+    final skew = size.height * 0.45;
+    for (var i = 0; i < n; i++) {
+      final x = i * (w + gap);
+      final path = Path()
+        ..moveTo(x + skew, 0)
+        ..lineTo(x + w, 0)
+        ..lineTo(x + w - skew, size.height)
+        ..lineTo(x, size.height)
+        ..close();
+      canvas.drawPath(path, Paint()..color = i < on && fill > 0 ? color : empty);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SegmentsPainter old) => old.fill != fill || old.color != color || old.empty != empty;
+}
+
+/// Marco de cada lado: líneas finas con las esquinas cortadas y dos marcas
+/// del color del tema a los lados.
+class _FramePainter extends CustomPainter {
+  _FramePainter({required this.line, required this.accent, required this.active});
+
+  final Color line;
+  final Color accent;
+  final bool active;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = 4.0, cut = 22.0;
+    final r = Rect.fromLTWH(inset, inset, size.width - 2 * inset, size.height - 2 * inset);
+    final frame = Path()
+      ..moveTo(r.left + cut, r.top)
+      ..lineTo(r.right - cut, r.top)
+      ..lineTo(r.right, r.top + cut)
+      ..lineTo(r.right, r.bottom - cut)
+      ..lineTo(r.right - cut, r.bottom)
+      ..lineTo(r.left + cut, r.bottom)
+      ..lineTo(r.left, r.bottom - cut)
+      ..lineTo(r.left, r.top + cut)
+      ..close();
+    canvas.drawPath(
+        frame,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.2
+          ..color = line.withValues(alpha: 0.8));
+    // Marcas a los lados (más vivas en el turno de este jugador).
+    final mark = Paint()
+      ..strokeWidth = 3
+      ..color = accent.withValues(alpha: active ? 0.9 : 0.45);
+    final h = r.height * 0.18;
+    canvas.drawLine(Offset(r.left, r.center.dy - h / 2), Offset(r.left, r.center.dy + h / 2), mark);
+    canvas.drawLine(Offset(r.right, r.center.dy - h / 2), Offset(r.right, r.center.dy + h / 2), mark);
+  }
+
+  @override
+  bool shouldRepaint(covariant _FramePainter old) => old.line != line || old.accent != accent || old.active != active;
 }
 
 /// Relojes de un jugador: el de su turno (vuelve a 0 en cada turno) y su

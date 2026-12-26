@@ -1,3 +1,4 @@
+import '../../official/presentation/official_page.dart';
 import '../../decklists/presentation/my_decks_tab.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -179,6 +180,9 @@ class _PlayerProfilePageState extends ConsumerState<PlayerProfilePage> {
                               tournament: t,
                               matches: data.historyByTournament[t.tournamentId] ?? const [],
                             ),
+                        // Aparte: partidas oficiales fuera de torneo (todas
+                        // las temporadas).
+                        OfficialPlayerSection(playerId: playerId),
                       ],
                     ),
                     // 4) Listas de mazo guardadas.

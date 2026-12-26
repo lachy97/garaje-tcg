@@ -36,6 +36,8 @@ const kDatabaseName = 'garaje_tcg';
     Penalties,
     DeckLists,
     PlayerDecks,
+    OfficialSessions,
+    OfficialMatches,
   ],
   daos: [PlayersDao, DecksDao, SeasonsDao, TournamentsDao, RankingDao],
 )
@@ -71,7 +73,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 16;
+  int get schemaVersion => 17;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -169,11 +171,22 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(playerDecks);
             await m.createIndex(idxPdeckPlayer);
           }
+          if (from < 17) {
+            // v17: partidas oficiales fuera de torneo
+            await m.createTable(officialSessions);
+            await m.createTable(officialMatches);
+            await m.createIndex(idxOmatchSession);
+          }
         },
         beforeOpen: (details) async {
           await customStatement('PRAGMA foreign_keys = ON');
           // Cola de cambios para subir al servidor (fase 2).
           await installSyncSchema(this);
+          // v17: las versiones anteriores ignoraban las partidas oficiales
+          // que bajaban del servidor; se baja todo de nuevo para tenerlas.
+          if (details.hadUpgrade && (details.versionBefore ?? 0) < 17) {
+            await customStatement("DELETE FROM sync_state WHERE k LIKE 'pull_seq:%'");
+          }
           await seedDefaultPointsScales();
           await decksDao.seedCatalog();
           // Fotos propias de mazos: rutas absolutas antiguas → relativas (AppPaths).

@@ -17,6 +17,8 @@ const kSyncTables = [
   'deck_snapshots',
   'penalties',
   'deck_lists',
+  'official_sessions',
+  'official_matches',
 ];
 
 /// Tablas que solo se bajan del servidor (sin disparadores: este teléfono no
